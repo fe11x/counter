@@ -1,4 +1,4 @@
-const CACHE_NAME = 'counter-cache-v1.2.1';
+const CACHE_NAME = 'counter-cache-v1.2.2';
 
 // 需要缓存的资源列表
 const urlsToCache = [

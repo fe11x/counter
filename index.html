@@ -359,7 +359,7 @@
             </div>
             
             <div style="text-align: center; margin-top: 12px; font-size: 11px; color: var(--text-sub);">
-                Version 1.2.1
+                Version 1.2.2
             </div>
         </div>
     </div>
@@ -703,8 +703,8 @@
 
         // ==== 倒计时系统 ====
         function formatTime(ms) {
-            const totalSec = Math.floor(ms / 1000);
-            return `${Math.floor(totalSec / 60).toString().padStart(2, '0')}:${(totalSec % 60).toString().padStart(2, '0')}`;
+            const totalMin = Math.ceil(ms / 60000);
+            return `${totalMin}分钟`;
         }
         function updateTimers() {
             const now = Date.now();
@@ -751,12 +751,12 @@
                 }
             });
         }
-        let timerInterval = setInterval(updateTimers, 1000);
+        let timerInterval = setInterval(updateTimers, 60000);
         // 智能休眠优化：切到后台/锁屏时停止刷新，切回前台时恢复，完美解决耗电问题
         document.addEventListener("visibilitychange", function() {
             if (document.visibilityState === 'visible') {
                 updateTimers(); // 切回前台时立刻计算并渲染一次最新时间
-                timerInterval = setInterval(updateTimers, 1000);
+                timerInterval = setInterval(updateTimers, 60000);
             } else {
                 clearInterval(timerInterval); // 切后台时彻底杀死定时器，0 CPU 占用
             }
