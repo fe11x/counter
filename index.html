@@ -353,7 +353,7 @@
                 
                 <!-- Tab 1: Trends -->
                 <div id="stat-tab-trends">
-                    <div class="section-title" style="margin-top: 0; padding-top: 0;">近10小时活跃度 (今日)</div>
+                    <div class="section-title" style="margin-top: 0; padding-top: 0;">近24小时活跃度</div>
                     <div class="chart-container">
                         <canvas id="hourlyChart"></canvas>
                     </div>
@@ -954,25 +954,25 @@
             Chart.defaults.color = '#8E8E93';
             Chart.defaults.scale.grid.color = 'rgba(0,0,0,0.05)';
 
-            // ==== 1. 渲染今日 10 小时趋势 (基于点击日志) ====
+            // ==== 1. 渲染今日 24 小时趋势 (基于点击日志) ====
             const now = new Date();
             const currentHour = now.getHours();
             let hourlyLabels = [];
             let hourlyData = [];
             
-            // 构造最近 10 个小时的数组（例如现在 15:30，就是 6:00, 7:00 ... 15:00）
-            for(let i = 9; i >= 0; i--) {
+            // 构造最近 24 个小时的数组（例如现在 15:30，就是 16:00 ... 15:00）
+            for(let i = 23; i >= 0; i--) {
                 let h = currentHour - i;
                 if (h < 0) h += 24; // 跨天处理
                 hourlyLabels.push(`${h}:00`);
                 hourlyData.push(0);
             }
 
-            // 匹配最近 10 小时的点击量，需计算步长
-            const tenHoursAgoMs = Date.now() - 10 * 60 * 60 * 1000;
+            // 匹配最近 24 小时的点击量，需计算步长
+            const twentyFourHoursAgoMs = Date.now() - 24 * 60 * 60 * 1000;
             clicksLog.forEach(item => {
                 const timestamp = typeof item === 'number' ? item : item.t;
-                if (timestamp >= tenHoursAgoMs) {
+                if (timestamp >= twentyFourHoursAgoMs) {
                     const clickDate = new Date(timestamp);
                     const clickHour = clickDate.getHours();
                     const step = typeof item === 'number' ? 1 : (item.s || 1);
