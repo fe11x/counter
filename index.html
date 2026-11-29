@@ -16,6 +16,7 @@
             --bg: #E5E5EA; --card-bg: #FFFFFF; --text-main: #000000;
             --text-sub: #8E8E93; --blue: #007AFF; --red: #FF3B30;
             --green: #34C759; --orange: #FF9500; --border: #D1D1D6;
+            --header-bg: #FFFFFF;
         }
 
         html {
@@ -23,7 +24,7 @@
         }
 
         body {
-            margin: 0; padding: 0; background-color: var(--bg);
+            margin: 0; padding: 0; background-color: var(--page-bg, var(--bg));
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
             overscroll-behavior-y: none; /* 阻止 iOS/Android 的下拉刷新与回弹 */
@@ -32,7 +33,7 @@
         /* 顶部导航栏 */
         .header {
             padding: max(env(safe-area-inset-top), 16px) 14px 8px; 
-            background: var(--card-bg); font-size: 22px; font-weight: 700;
+            background: var(--header-bg); font-size: 22px; font-weight: 700;
             border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;
         }
         .header-btn { font-size: 14px; color: var(--blue); background: none; border: none; padding: 4px; cursor: pointer; font-weight: 600; }
@@ -333,6 +334,16 @@
                 </label>
             </div>
 
+            <div class="settings-item">
+                <span>背景颜色</span>
+                <input type="color" id="bg-color-picker" onchange="changeThemeColor('bg', this.value)" style="width: 44px; height: 30px; padding: 0; border: none; border-radius: 4px; cursor: pointer; background: none;">
+            </div>
+
+            <div class="settings-item">
+                <span>顶部栏颜色</span>
+                <input type="color" id="header-color-picker" onchange="changeThemeColor('header', this.value)" style="width: 44px; height: 30px; padding: 0; border: none; border-radius: 4px; cursor: pointer; background: none;">
+            </div>
+
             <hr style="border:0; border-top:1px solid var(--border); margin:18px 0;">
             
             <div style="font-size: 13px; color: var(--text-sub); margin-bottom: 12px; text-align: center;">
@@ -348,7 +359,7 @@
             </div>
             
             <div style="text-align: center; margin-top: 12px; font-size: 11px; color: var(--text-sub);">
-                Version 1.1.0
+                Version 1.2.0
             </div>
         </div>
     </div>
@@ -416,6 +427,12 @@
         let isCompareYesterday = localStorage.getItem('my_counter_settings_compare_yesterday') === 'true';
         let isAutoSort = localStorage.getItem('my_counter_settings_auto_sort') === 'true';
         let gridCols = parseInt(localStorage.getItem('my_counter_settings_grid_cols')) || 2; // 默认2列
+        let themeBgColor = localStorage.getItem('my_counter_settings_bg_color') || '#E5E5EA';
+        let themeHeaderColor = localStorage.getItem('my_counter_settings_header_color') || '#FFFFFF';
+
+        // Apply colors on load
+        document.documentElement.style.setProperty('--page-bg', themeBgColor);
+        document.documentElement.style.setProperty('--header-bg', themeHeaderColor);
         
         let counters = JSON.parse(localStorage.getItem('my_multi_counters')) || [];
         if (isAutoSort) {
@@ -1304,6 +1321,8 @@
             document.getElementById('focus-today-toggle').checked = isFocusToday;
             document.getElementById('compare-yesterday-toggle').checked = isCompareYesterday;
             document.getElementById('auto-sort-toggle').checked = isAutoSort;
+            document.getElementById('bg-color-picker').value = themeBgColor;
+            document.getElementById('header-color-picker').value = themeHeaderColor;
             // 恢复列数按钮高亮
             document.querySelectorAll('.segment-btn').forEach(btn => btn.classList.remove('active'));
             document.getElementById(`col-btn-${gridCols}`).classList.add('active');
@@ -1337,6 +1356,18 @@
             saveAndRender(); 
         }
 
+        function changeThemeColor(type, val) {
+            if (type === 'bg') {
+                themeBgColor = val;
+                localStorage.setItem('my_counter_settings_bg_color', val);
+                document.documentElement.style.setProperty('--page-bg', val);
+            } else if (type === 'header') {
+                themeHeaderColor = val;
+                localStorage.setItem('my_counter_settings_header_color', val);
+                document.documentElement.style.setProperty('--header-bg', val);
+            }
+        }
+
         function setGridCols(cols) {
             gridCols = cols;
             localStorage.setItem('my_counter_settings_grid_cols', gridCols);
@@ -1352,7 +1383,7 @@
                 counters: counters,
                 history: JSON.parse(localStorage.getItem('my_counters_history') || '[]'),
                 clicks: JSON.parse(localStorage.getItem('my_counters_clicks') || '[]'),
-                settings: { isCompactMode, gridCols, isFocusToday, isCompareYesterday }
+                settings: { isCompactMode, gridCols, isFocusToday, isCompareYesterday, isAutoSort, themeBgColor, themeHeaderColor }
             };
             const jsonStr = JSON.stringify(data, null, 2);
             const blob = new Blob([jsonStr], { type: "application/json" });
@@ -1403,6 +1434,9 @@
                         if (data.settings.gridCols !== undefined) localStorage.setItem('my_counter_settings_grid_cols', data.settings.gridCols);
                         if (data.settings.isFocusToday !== undefined) localStorage.setItem('my_counter_settings_focus_today', data.settings.isFocusToday);
                         if (data.settings.isCompareYesterday !== undefined) localStorage.setItem('my_counter_settings_compare_yesterday', data.settings.isCompareYesterday);
+                        if (data.settings.isAutoSort !== undefined) localStorage.setItem('my_counter_settings_auto_sort', data.settings.isAutoSort);
+                        if (data.settings.themeBgColor !== undefined) localStorage.setItem('my_counter_settings_bg_color', data.settings.themeBgColor);
+                        if (data.settings.themeHeaderColor !== undefined) localStorage.setItem('my_counter_settings_header_color', data.settings.themeHeaderColor);
                     }
                     alert("✅ 数据恢复成功！"); location.reload(); 
                 } catch (err) { alert("❌ 导入失败：文件格式不正确或已损坏！"); }
