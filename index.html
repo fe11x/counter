@@ -119,6 +119,9 @@
         .compact-progress { position: absolute; bottom: 0; left: 0; right: 0; height: 5px; background: rgba(0,0,0,0.5); z-index: 3; }
         .compact-progress-fill { height: 100%; transition: width 0.3s ease; }
         
+        .compact-progress-left { position: absolute; top: 0; bottom: 0; left: 0; width: 5px; background: rgba(0,0,0,0.5); z-index: 3; }
+        .compact-progress-left-fill { position: absolute; bottom: 0; left: 0; width: 100%; transition: height 0.3s ease; }
+        
         .compact-alert-icon { 
             position: absolute; top: 5px; right: 5px; z-index: 3; 
             background-color: var(--red); color: white;
@@ -310,6 +313,14 @@
             </div>
 
             <div class="settings-item">
+                <span>对比昨日 (以昨日数值为目标)</span>
+                <label class="switch">
+                    <input type="checkbox" id="compare-yesterday-toggle" onchange="toggleCompareYesterday()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="settings-item">
                 <span>自动时间排序 (最新点击排最后)</span>
                 <label class="switch">
                     <input type="checkbox" id="auto-sort-toggle" onchange="toggleAutoSort()">
@@ -393,6 +404,7 @@
         // 状态读取
         let isCompactMode = localStorage.getItem('my_counter_settings_compact') === 'true';
         let isFocusToday = localStorage.getItem('my_counter_settings_focus_today') === 'true';
+        let isCompareYesterday = localStorage.getItem('my_counter_settings_compare_yesterday') === 'true';
         let isAutoSort = localStorage.getItem('my_counter_settings_auto_sort') === 'true';
         let gridCols = parseInt(localStorage.getItem('my_counter_settings_grid_cols')) || 2; // 默认2列
         
@@ -495,6 +507,22 @@
             const startOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
             const clicksLog = JSON.parse(localStorage.getItem('my_counters_clicks')) || [];
 
+            // 计算昨日数据用于“对比昨日”
+            const yesterdayCounts = {};
+            if (isCompareYesterday) {
+                const startOfYesterdayMs = startOfTodayMs - 24 * 60 * 60 * 1000;
+                clicksLog.forEach(item => {
+                    const timestamp = typeof item === 'number' ? item : item.t;
+                    if (timestamp >= startOfYesterdayMs && timestamp < startOfTodayMs) {
+                        // 兼容旧数据
+                        let itemId = typeof item === 'number' ? null : item.id;
+                        if (itemId) {
+                            yesterdayCounts[itemId] = (yesterdayCounts[itemId] || 0) + (typeof item === 'number' ? 1 : (item.s || 1));
+                        }
+                    }
+                });
+            }
+
             listContainer.innerHTML = counters.map((c) => {
                 // 计算当前应显示的数值与进度
                 let displayCount = c.count;
@@ -528,14 +556,24 @@
                     const colorBottom = hexToRgba(c.color, 0.75); // 底部深染色以衬托白色文字
                     const overlayStyle = `background: linear-gradient(to bottom, ${colorTop} 0%, ${colorBottom} 100%);`;
 
+                    let yTarget = isCompareYesterday ? (yesterdayCounts[c.id] || 0) : 0;
+                    let cTarget = c.target || 0;
+                    
                     let compactProgress = '';
-                    if (c.target && c.target > 0) {
-                        // 在专注今日模式下，如果目标也是按日算的，进度条用 displayCount 更合理
-                        const percent = Math.min((displayCount / c.target) * 100, 100);
-                        const isSuccess = displayCount >= c.target;
-                        compactProgress = `
+                    if (cTarget > 0) {
+                        const percent = Math.min((displayCount / cTarget) * 100, 100);
+                        const isSuccess = displayCount >= cTarget;
+                        compactProgress += `
                         <div class="compact-progress">
                             <div class="compact-progress-fill" style="width: ${percent}%; background-color: ${isSuccess ? 'var(--green)' : c.color};"></div>
+                        </div>`;
+                    }
+                    if (yTarget > 0) {
+                        const percent = Math.min((displayCount / yTarget) * 100, 100);
+                        const isSuccess = displayCount >= yTarget;
+                        compactProgress += `
+                        <div class="compact-progress-left">
+                            <div class="compact-progress-left-fill" style="height: ${percent}%; background-color: ${isSuccess ? 'var(--green)' : c.color};"></div>
                         </div>`;
                     }
 
@@ -554,14 +592,19 @@
                     `;
                 }
 
+                let yTarget = isCompareYesterday ? (yesterdayCounts[c.id] || 0) : 0;
+                let cTarget = c.target || 0;
+                let standardTarget = yTarget > 0 ? yTarget : cTarget;
+                let standardLabel = yTarget > 0 ? '对比昨日' : '进度';
+
                 let progressHtml = '';
-                if (c.target && c.target > 0) {
-                    const percent = Math.min((displayCount / c.target) * 100, 100);
+                if (standardTarget > 0) {
+                    const percent = Math.min((displayCount / standardTarget) * 100, 100);
                     progressHtml = `
                         <div class="progress-container">
                             <div class="progress-text">
-                                <span>进度</span>
-                                <span>${displayCount} / ${c.target}</span>
+                                <span>${standardLabel}</span>
+                                <span>${displayCount} / ${standardTarget}</span>
                             </div>
                             <div class="progress-track">
                                 <div class="progress-fill" style="width: ${percent}%; background-color: ${c.color}"></div>
@@ -864,27 +907,62 @@
                     cardEl.innerText = newDisplayCount;
                 }
 
-                // 2. 更新进度条 (如果设置了目标)
-                if (counters[idx].target && counters[idx].target > 0) {
-                    const percent = Math.min((newDisplayCount / counters[idx].target) * 100, 100);
-                    const isSuccess = newDisplayCount >= counters[idx].target;
+                // 2. 更新进度条
+                let yTarget = 0;
+                if (isCompareYesterday) {
+                    const now = new Date();
+                    const startOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                    const startOfYesterdayMs = startOfTodayMs - 24 * 60 * 60 * 1000;
+                    filteredClicks.forEach(item => {
+                        const timestamp = typeof item === 'number' ? item : item.t;
+                        if (timestamp >= startOfYesterdayMs && timestamp < startOfTodayMs) {
+                            const itemId = typeof item === 'number' ? counters[idx].id : (item.id || counters[idx].id);
+                            if (itemId === counters[idx].id) {
+                                yTarget += (typeof item === 'number' ? 1 : (item.s || 1));
+                            }
+                        }
+                    });
+                }
+                let cTarget = counters[idx].target || 0;
+                let standardTarget = yTarget > 0 ? yTarget : cTarget;
+
+                if (standardTarget > 0) {
+                    const percent = Math.min((newDisplayCount / standardTarget) * 100, 100);
+                    const isSuccess = newDisplayCount >= standardTarget;
                     
                     // 标准模式进度条更新
                     const standardTrack = document.querySelector(`.card[data-id="${id}"] .progress-fill`);
                     const standardText = document.querySelector(`.card[data-id="${id}"] .progress-text span:last-child`);
+                    const standardLabel = document.querySelector(`.card[data-id="${id}"] .progress-text span:first-child`);
                     if (standardTrack) {
                         standardTrack.style.width = `${percent}%`;
                         standardTrack.style.backgroundColor = isSuccess ? 'var(--green)' : counters[idx].color;
                     }
                     if (standardText) {
-                        standardText.innerText = `${newDisplayCount} / ${counters[idx].target}`;
+                        standardText.innerText = `${newDisplayCount} / ${standardTarget}`;
                     }
+                    if (standardLabel) {
+                        standardLabel.innerText = yTarget > 0 ? '对比昨日' : '进度';
+                    }
+                }
 
-                    // 精简模式进度条更新
+                // 精简模式进度条更新
+                if (cTarget > 0) {
+                    const percent = Math.min((newDisplayCount / cTarget) * 100, 100);
+                    const isSuccess = newDisplayCount >= cTarget;
                     const compactTrack = document.querySelector(`.compact-card[data-id="${id}"] .compact-progress-fill`);
                     if (compactTrack) {
                         compactTrack.style.width = `${percent}%`;
                         compactTrack.style.backgroundColor = isSuccess ? 'var(--green)' : counters[idx].color;
+                    }
+                }
+                if (yTarget > 0) {
+                    const percent = Math.min((newDisplayCount / yTarget) * 100, 100);
+                    const isSuccess = newDisplayCount >= yTarget;
+                    const compactTrackLeft = document.querySelector(`.compact-card[data-id="${id}"] .compact-progress-left-fill`);
+                    if (compactTrackLeft) {
+                        compactTrackLeft.style.height = `${percent}%`;
+                        compactTrackLeft.style.backgroundColor = isSuccess ? 'var(--green)' : counters[idx].color;
                     }
                 }
 
@@ -1215,6 +1293,7 @@
         function openSettings() {
             document.getElementById('compact-toggle').checked = isCompactMode;
             document.getElementById('focus-today-toggle').checked = isFocusToday;
+            document.getElementById('compare-yesterday-toggle').checked = isCompareYesterday;
             document.getElementById('auto-sort-toggle').checked = isAutoSort;
             // 恢复列数按钮高亮
             document.querySelectorAll('.segment-btn').forEach(btn => btn.classList.remove('active'));
@@ -1235,6 +1314,12 @@
             localStorage.setItem('my_counter_settings_focus_today', isFocusToday);
             render(); 
             updateHeaderTotal();
+        }
+
+        function toggleCompareYesterday() {
+            isCompareYesterday = document.getElementById('compare-yesterday-toggle').checked;
+            localStorage.setItem('my_counter_settings_compare_yesterday', isCompareYesterday);
+            render(); 
         }
 
         function toggleAutoSort() {
@@ -1258,7 +1343,7 @@
                 counters: counters,
                 history: JSON.parse(localStorage.getItem('my_counters_history') || '[]'),
                 clicks: JSON.parse(localStorage.getItem('my_counters_clicks') || '[]'),
-                settings: { isCompactMode, gridCols, isFocusToday }
+                settings: { isCompactMode, gridCols, isFocusToday, isCompareYesterday }
             };
             const jsonStr = JSON.stringify(data, null, 2);
             const blob = new Blob([jsonStr], { type: "application/json" });
@@ -1308,6 +1393,7 @@
                         if (data.settings.isCompactMode !== undefined) localStorage.setItem('my_counter_settings_compact', data.settings.isCompactMode);
                         if (data.settings.gridCols !== undefined) localStorage.setItem('my_counter_settings_grid_cols', data.settings.gridCols);
                         if (data.settings.isFocusToday !== undefined) localStorage.setItem('my_counter_settings_focus_today', data.settings.isFocusToday);
+                        if (data.settings.isCompareYesterday !== undefined) localStorage.setItem('my_counter_settings_compare_yesterday', data.settings.isCompareYesterday);
                     }
                     alert("✅ 数据恢复成功！"); location.reload(); 
                 } catch (err) { alert("❌ 导入失败：文件格式不正确或已损坏！"); }
