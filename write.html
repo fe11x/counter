@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="吾记">
     <title>吾记</title>
     <style>
         :root {
@@ -330,7 +331,7 @@
             border-radius: 16px; overflow: hidden;
         }
         .sheet-title { padding: 16px; text-align: center; font-size: 14px; color: var(--text-second); border-bottom: 1px solid var(--border); }
-        .sheet-item { width: 100%; padding: 16px; background: var(--bg-card); border: none; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--primary); }
+        .sheet-item { width: 100%; padding: 16px; background: var(--bg-card); border: none; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--primary); cursor: pointer; }
         .sheet-item:last-child { border-bottom: none; }
         .sheet-cancel { margin-top: 8px; font-weight: bold; color: var(--text-main); }
     </style>
@@ -361,7 +362,6 @@
 
 <!-- 写作层 -->
 <div class="modal-view" id="write-view">
-    ... (结构同前，由 JS 初始化)
     <div class="modal-inner">
         <div class="modal-header">
             <button class="btn-cancel" id="btn-cancel-write">取消</button>
@@ -375,7 +375,7 @@
     </div>
 </div>
 
-<!-- 设置层 (同前) -->
+<!-- 设置层 -->
 <div class="modal-view" id="settings-view">
     <div class="modal-inner">
         <div class="modal-header">
@@ -414,6 +414,70 @@
 </div>
 
 <script>
+    // ====== 动态生成 PWA Icon & Manifest ======
+    function setupAppIconAndManifest() {
+        // 创建画布
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        
+        // 绘制白色背景
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, 512, 512);
+        
+        // 绘制主题绿色的 "记" 字
+        ctx.fillStyle = '#34C759';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        // 使用系统无衬线字体，保持现代感
+        ctx.font = 'bold 360px -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
+        // Y 坐标微调以达到视觉上的完美垂直居中
+        ctx.fillText('记', 256, 276); 
+        
+        // 生成 Base64 图片
+        const iconDataURL = canvas.toDataURL('image/png');
+        
+        // 注入 iOS 桌面图标
+        const appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon';
+        appleIcon.href = iconDataURL;
+        document.head.appendChild(appleIcon);
+        
+        // 注入浏览器普通图标
+        const favicon = document.createElement('link');
+        favicon.rel = 'icon';
+        favicon.type = 'image/png';
+        favicon.href = iconDataURL;
+        document.head.appendChild(favicon);
+        
+        // 注入 PWA Manifest (给 Android 平台或者 Chrome 用)
+        const manifest = {
+            name: "吾记",
+            short_name: "吾记",
+            display: "standalone",
+            background_color: "#FFFFFF",
+            theme_color: "#F2F2F7",
+            icons: [{
+                src: iconDataURL,
+                sizes: "512x512",
+                type: "image/png"
+            }]
+        };
+        const manifestStr = JSON.stringify(manifest);
+        const manifestBlob = new Blob([manifestStr], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = manifestUrl;
+        document.head.appendChild(manifestLink);
+    }
+    
+    // 执行图标生成
+    setupAppIconAndManifest();
+    // ===========================================
+
     const STORAGE_KEY = 'wuji_diaries_v2';
     const CAT_STORAGE_KEY = 'wuji_categories';
     const DEFAULT_CATEGORIES = [
@@ -571,8 +635,6 @@
                 </div>`;
             }).join('');
 
-            // 如果属于同一天（跨页加载时可能发生），不需要重新渲染左侧日期头，只需外层CSS处理或简化
-            // 为简单起见，这里直接生成独立 group。如果是无缝衔接同天，CSS timeline 也会相连
             html += `
             <div class="timeline-group">
                 <div class="timeline-left">
@@ -603,7 +665,6 @@
         const SWIPE_THRESHOLD = -100; // 滑动展开阈值
 
         items.forEach(item => {
-            // 防止重复绑定
             if(item.dataset.bindSwipe) return;
             item.dataset.bindSwipe = 'true';
 
@@ -616,7 +677,6 @@
                 isSwiping = true;
                 content.classList.add('swiping');
                 
-                // 收起其他已展开的
                 if (activeSwipeId && activeSwipeId !== item) {
                     const activeContent = activeSwipeId.querySelector('.swipe-content');
                     if (activeContent) activeContent.style.transform = `translateX(0px)`;
@@ -627,7 +687,6 @@
             item.addEventListener('touchmove', (e) => {
                 if (!isSwiping) return;
                 const deltaX = e.touches[0].clientX - startX;
-                // 只允许向左滑
                 if (deltaX < 0) {
                     currentX = Math.max(deltaX, -140); // 按钮总宽度 140px
                     content.style.transform = `translateX(${currentX}px)`;
@@ -649,7 +708,6 @@
         });
     }
 
-    // 点击其他区域收起滑动
     listContainer.addEventListener('touchstart', (e) => {
         if (activeSwipeId && !activeSwipeId.contains(e.target)) {
             const activeContent = activeSwipeId.querySelector('.swipe-content');
@@ -681,7 +739,6 @@
     }
     function setWriteCategory(cat) { selectedWriteCat = cat; renderWriteCategories(); }
 
-    // 删除日记 (暴露给 Swipe 按钮)
     window.deleteDiary = function(id) {
         if(confirm('删除后不可恢复，确定吗？')) {
             diaries = diaries.filter(d => d.id !== id);
@@ -690,7 +747,6 @@
         }
     };
 
-    // 移动分类弹窗
     window.openMoveModal = function(id) {
         targetMoveDiaryId = id;
         const currentDiary = diaries.find(d => d.id === id);
@@ -720,14 +776,12 @@
         document.getElementById('move-overlay').classList.remove('show');
     });
 
-    // 写日记
     function addDiary(content, category) {
         diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now() });
         saveDiaries();
-        resetPaginationAndRender(); // 添加新日记后重置回顶部
+        resetPaginationAndRender(); 
     }
 
-    // 设置相关渲染
     function renderSettingsCategories() {
         document.getElementById('settings-cat-list').innerHTML = categories.map((cat, index) => `
             <div class="settings-row" style="padding: 10px 0;">
@@ -788,7 +842,6 @@
             categories.push({ name, color });
             saveCategories(); document.getElementById('new-cat-name').value = ''; renderAll();
         });
-        // 导入导出
         document.getElementById('btn-export').addEventListener('click', () => {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([JSON.stringify({ categories, diaries }, null, 2)], { type: 'application/json' }));
@@ -813,7 +866,6 @@
         });
     }
 
-    // 工具函数
     function formatTime(ts) {
         const d = new Date(ts);
         const h = String(d.getHours()).padStart(2, '0');
