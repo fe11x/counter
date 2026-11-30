@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="吾记词典">
+    <title>极简词典</title>
+    <style>
+        :root {
+            --primary: #007AFF; 
+            --bg-body: #F2F2F7;
+            --bg-card: #FFFFFF;
+            --text-main: #1C1C1E;
+            --text-second: #8E8E93;
+            --border: #E5E5EA;
+            --shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            line-height: 1.5;
+        }
+
+        .app-container {
+            max-width: 600px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-body);
+        }
+
+        /* 顶部搜索区 */
+        header {
+            background: rgba(242, 242, 247, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 16px 20px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: var(--text-main);
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+        }
+
+        .search-input-wrap {
+            flex: 1;
+            position: relative;
+        }
+
+        .search-input-wrap input {
+            width: 100%;
+            padding: 12px 16px 12px 36px;
+            border-radius: 12px;
+            border: none;
+            background: var(--bg-card);
+            font-size: 16px;
+            outline: none;
+            box-shadow: var(--shadow);
+            color: var(--text-main);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-second);
+        }
+
+        .btn-search {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 0 20px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+        }
+        .btn-search:active { opacity: 0.8; }
+
+        /* 内容区 */
+        .content-area {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .status-msg {
+            text-align: center;
+            color: var(--text-second);
+            margin-top: 40px;
+            font-size: 15px;
+        }
+
+        /* 查询结果卡片 */
+        .result-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease;
+            position: relative;
+        }
+
+        /* 缓存标志 */
+        .cache-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 11px;
+            color: var(--primary);
+            background: rgba(0, 122, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .word-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 10px;
+            padding-right: 50px; /* 给缓存标签留空间 */
+        }
+
+        .word-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .btn-audio {
+            background: rgba(0, 122, 255, 0.1);
+            color: var(--primary);
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            flex-shrink: 0;
+        }
+        .btn-audio:active { transform: scale(0.9); }
+
+        .word-phonetic {
+            font-size: 16px;
+            color: var(--primary);
+            margin-bottom: 20px;
+            font-family: monospace;
+        }
+
+        /* 释义块 */
+        .meaning-section {
+            margin-bottom: 20px;
+        }
+        .meaning-section:last-child { margin-bottom: 0; }
+
+        .part-of-speech {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+            background: var(--bg-body);
+            padding: 4px 10px;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 12px;
+            text-transform: italic;
+        }
+
+        .definition-item {
+            margin-bottom: 12px;
+            padding-left: 12px;
+            border-left: 3px solid var(--primary);
+        }
+
+        .definition-text {
+            font-size: 16px;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+
+        .definition-example {
+            font-size: 14px;
+            color: var(--text-second);
+            font-style: italic;
+        }
+
+        /* 历史记录 */
+        .history-section {
+            margin-top: 10px;
+        }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 0 4px;
+        }
+        .history-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-second);
+        }
+        .btn-clear {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .history-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .history-pill {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 15px;
+            color: var(--text-main);
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: transform 0.1s;
+        }
+        .history-pill:active { transform: scale(0.95); }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <div class="header-title">极简词典</div>
+        <div class="search-box">
+            <div class="search-input-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="search-input" placeholder="输入英文单词..." autocomplete="off">
+            </div>
+            <button class="btn-search" id="btn-search">查词</button>
+        </div>
+    </header>
+
+    <div class="content-area" id="content-area">
+        <!-- 默认展示历史记录 -->
+        <div class="history-section" id="history-section">
+            <div class="history-header">
+                <div class="history-title">生词本 / 离线缓存</div>
+                <button class="btn-clear" id="btn-clear">清空</button>
+            </div>
+            <div class="history-list" id="history-list"></div>
+        </div>
+        
+        <!-- 结果/状态展示区 -->
+        <div id="result-container"></div>
+    </div>
+</div>
+
+<script>
+    // ====== 动态生成 PWA Icon ======
+    function setupAppIcon() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512; canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#007AFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 320px -apple-system, sans-serif';
+        ctx.fillText('译', 256, 276);
+        
+        const iconDataURL = canvas.toDataURL('image/png');
+        const appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon'; appleIcon.href = iconDataURL; document.head.appendChild(appleIcon);
+        const favicon = document.createElement('link');
+        favicon.rel = 'icon'; favicon.href = iconDataURL; document.head.appendChild(favicon);
+
+        const manifest = {
+            name: "吾记词典", short_name: "词典", display: "standalone",
+            background_color: "#FFFFFF", theme_color: "#F2F2F7",
+            icons: [{ src: iconDataURL, sizes: "512x512", type: "image/png" }]
+        };
+        const manifestLink = document.createElement('link'); manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+        document.head.appendChild(manifestLink);
+    }
+    setupAppIcon();
+    // ===============================
+
+    const API_URL = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
+    
+    // 缓存配置
+    const STORAGE_KEY = 'word_history_list'; // 存单词顺序的数组
+    const CACHE_KEY = 'word_data_cache';     // 存单词详情数据的字典
+    const MAX_HISTORY = 1000;                // 最多缓存 1000 个单词
+
+    let historyWords = [];
+    let wordCache = {};
+
+    // DOM 元素
+    const searchInput = document.getElementById('search-input');
+    const btnSearch = document.getElementById('btn-search');
+    const resultContainer = document.getElementById('result-container');
+    const historySection = document.getElementById('history-section');
+    const historyList = document.getElementById('history-list');
+    const btnClear = document.getElementById('btn-clear');
+
+    let currentAudio = null;
+
+    function init() {
+        loadHistory();
+        renderHistory();
+        setupEvents();
+    }
+
+    // ==== 数据管理 (包含 LRU 淘汰机制) ====
+    function loadHistory() {
+        try { historyWords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { historyWords = []; }
+        try { wordCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { wordCache = {}; }
+    }
+
+    function saveHistory() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(historyWords));
+        localStorage.setItem(CACHE_KEY, JSON.stringify(wordCache));
+    }
+
+    function addWordToCache(word, data) {
+        word = word.toLowerCase();
+        
+        // 更新历史记录顺序 (移到最前)
+        historyWords = historyWords.filter(w => w !== word);
+        historyWords.unshift(word);
+        
+        // 存储详细数据
+        wordCache[word] = data;
+
+        // 容量控制：超过最大数量时，淘汰最旧的记录
+        while (historyWords.length > MAX_HISTORY) {
+            const oldestWord = historyWords.pop();
+            delete wordCache[oldestWord]; // 清除字典中的数据
+        }
+        
+        saveHistory();
+    }
+
+    function renderHistory() {
+        if (historyWords.length === 0) {
+            historySection.style.display = 'none';
+            return;
+        }
+        historySection.style.display = 'block';
+        historyList.innerHTML = historyWords.map(w => `
+            <div class="history-pill" onclick="searchWord('${w}')">${w}</div>
+        `).join('');
+    }
+
+    // ==== 搜索与 API 调用 ====
+    async function searchWord(word) {
+        if (!word) word = searchInput.value.trim();
+        else searchInput.value = word;
+
+        if (!word) return;
+        const targetWord = word.toLowerCase();
+        
+        // UI 状态切换
+        searchInput.blur();
+        historySection.style.display = 'none';
+
+        // 1. 优先查本地缓存 (极速秒开 & 支持离线)
+        if (wordCache[targetWord]) {
+            // 如果缓存里有，直接渲染，并把它移动到历史记录最前面
+            addWordToCache(targetWord, wordCache[targetWord]);
+            renderHistory(); 
+            historySection.style.display = 'none';
+            renderResult(wordCache[targetWord], true);
+            return;
+        }
+
+        // 2. 缓存没有，走网络请求
+        resultContainer.innerHTML = '<div class="status-msg">正在查询... ⏳</div>';
+
+        try {
+            const response = await fetch(API_URL + encodeURIComponent(word));
+            const data = await response.json();
+
+            if (!response.ok) {
+                resultContainer.innerHTML = `
+                    <div class="status-msg">
+                        <div style="font-size:40px; margin-bottom:10px;">😕</div>
+                        找不到单词 "<b>${word}</b>" 的解释<br>请检查拼写是否正确。
+                    </div>`;
+                setTimeout(renderHistory, 2000);
+                return;
+            }
+
+            // 查询成功，存入缓存
+            addWordToCache(targetWord, data[0]);
+            renderHistory(); 
+            historySection.style.display = 'none';
+            renderResult(data[0], false);
+
+        } catch (error) {
+            resultContainer.innerHTML = '<div class="status-msg">网络请求失败，请检查网络连接 📶</div>';
+            setTimeout(renderHistory, 2000);
+        }
+    }
+
+    // ==== 结果渲染 ====
+    function renderResult(data, isFromCache) {
+        const word = data.word;
+        let phoneticStr = data.phonetic || '';
+        let audioUrl = '';
+        
+        for (let p of data.phonetics || []) {
+            if (p.text && !phoneticStr) phoneticStr = p.text;
+            if (p.audio && !audioUrl) audioUrl = p.audio;
+        }
+
+        const audioBtnHtml = audioUrl 
+            ? `<button class="btn-audio" onclick="playAudio('${audioUrl}')">🔊</button>` 
+            : '';
+
+        let meaningsHtml = '';
+        data.meanings.forEach(meaning => {
+            const pos = meaning.partOfSpeech;
+            const defs = meaning.definitions.slice(0, 3);
+            
+            let defsHtml = defs.map(def => `
+                <div class="definition-item">
+                    <div class="definition-text">${def.definition}</div>
+                    ${def.example ? `<div class="definition-example">"${def.example}"</div>` : ''}
+                </div>
+            `).join('');
+
+            meaningsHtml += `
+                <div class="meaning-section">
+                    <div class="part-of-speech">${pos}</div>
+                    ${defsHtml}
+                </div>
+            `;
+        });
+
+        // 如果是从缓存读取的，右上角显示一个小徽章提示
+        const cacheBadge = isFromCache ? `<div class="cache-badge">⚡️ 本地缓存</div>` : '';
+
+        resultContainer.innerHTML = `
+            <div class="result-card">
+                ${cacheBadge}
+                <div class="word-header">
+                    <div class="word-title">${word}</div>
+                    ${audioBtnHtml}
+                </div>
+                ${phoneticStr ? `<div class="word-phonetic">${phoneticStr}</div>` : ''}
+                ${meaningsHtml}
+            </div>
+            
+            <div style="text-align:center; margin-top: 20px;">
+                <button class="history-pill" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none;">← 返回生词本</button>
+            </div>
+        `;
+    }
+
+    // ==== 辅助交互 ====
+    window.playAudio = function(url) {
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        }
+        currentAudio = new Audio(url);
+        currentAudio.play().catch(e => console.log('播放音频失败(可能处于完全离线状态)'));
+    };
+
+    window.backToHistory = function() {
+        searchInput.value = '';
+        resultContainer.innerHTML = '';
+        renderHistory();
+    };
+
+    function setupEvents() {
+        btnSearch.addEventListener('click', () => searchWord());
+        
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchWord();
+        });
+
+        searchInput.addEventListener('input', (e) => {
+            if (e.target.value.trim() === '') {
+                resultContainer.innerHTML = '';
+                renderHistory();
+            }
+        });
+
+        btnClear.addEventListener('click', () => {
+            if (confirm('确定清空历史记录及缓存吗？')) {
+                historyWords = [];
+                wordCache = {}; // 同时清空缓存数据
+                saveHistory();
+                renderHistory();
+            }
+        });
+    }
+
+    init();
+</script>
+</body>
+</html>
