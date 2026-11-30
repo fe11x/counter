@@ -53,11 +53,25 @@
             border-bottom: 1px solid var(--border);
         }
 
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
         .header-title {
             font-size: 22px;
             font-weight: 700;
-            margin-bottom: 12px;
             color: var(--text-main);
+        }
+
+        .btn-icon {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px;
         }
 
         .search-box {
@@ -330,8 +344,87 @@
             cursor: pointer;
             box-shadow: var(--shadow);
             transition: transform 0.1s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
         }
         .history-pill:active { transform: scale(0.95); }
+        .history-pill.has-note {
+            border-color: #F6E58D;
+            background: #FFFBF0;
+        }
+
+        /* 设置弹出层 */
+        .modal-view {
+            position: fixed; top: 100vh; left: 0; right: 0; bottom: 0;
+            background: var(--bg-card); z-index: 200;
+            display: flex; flex-direction: column;
+            transition: top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .modal-view.show { top: 0; }
+        .modal-inner {
+            max-width: 600px; margin: 0 auto; width: 100%; height: 100%;
+            display: flex; flex-direction: column; background: var(--bg-body);
+        }
+        .modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px; background: var(--bg-card); border-bottom: 1px solid var(--border);
+        }
+        .modal-header button { background: none; border: none; font-size: 16px; font-weight: 600; color: var(--primary); cursor: pointer; }
+        
+        .settings-content { padding: 20px; flex: 1; overflow-y: auto; }
+        .settings-section { background: var(--bg-card); border-radius: 12px; padding: 0 16px; margin-bottom: 24px; }
+        .settings-title { font-size: 13px; color: var(--text-second); margin: 0 0 8px 12px; }
+        
+        .sheet-item { width: 100%; padding: 16px; background: var(--bg-card); border: none; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--text-main); cursor: pointer; text-align: left; }
+        .sheet-item:last-child { border-bottom: none; }
+        
+        /* 用量信息进度条 */
+        .usage-row {
+            padding: 16px;
+        }
+        .usage-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: var(--text-main);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .usage-bar-bg {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+        .usage-bar-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        .usage-desc {
+            font-size: 12px;
+            color: var(--text-second);
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+        
+        /* 版本信息 */
+        .version-info {
+            margin-top: 40px; 
+            text-align: center; 
+            color: var(--text-second); 
+            font-size: 13px;
+        }
+        .version-info img {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
 
     </style>
 </head>
@@ -339,7 +432,10 @@
 
 <div class="app-container">
     <header>
-        <div class="header-title">极简词典</div>
+        <div class="header-top">
+            <div class="header-title">极简词典</div>
+            <button class="btn-icon" id="btn-settings">⚙️</button>
+        </div>
         <div class="search-box">
             <div class="search-input-wrap">
                 <span class="search-icon">🔍</span>
@@ -361,6 +457,47 @@
         
         <!-- 结果/状态展示区 -->
         <div id="result-container"></div>
+    </div>
+</div>
+
+<!-- 设置层 -->
+<div class="modal-view" id="settings-view">
+    <div class="modal-inner">
+        <div class="modal-header">
+            <div style="width:40px"></div>
+            <div style="font-size: 16px; font-weight: 600; color:var(--text-main);">设置与备份</div>
+            <button id="btn-close-settings">完成</button>
+        </div>
+        <div class="settings-content">
+            <div class="settings-title">本地存储容量</div>
+            <div class="settings-section">
+                <div class="usage-row">
+                    <div class="usage-header">
+                        <span>离线生词本</span>
+                        <span id="usage-text">0 / 1000 词</span>
+                    </div>
+                    <div class="usage-bar-bg">
+                        <div class="usage-bar-fill" id="usage-bar" style="width: 0%;"></div>
+                    </div>
+                    <div class="usage-desc">
+                        生词和离线释义最高保留 1000 个。<br>个人备注将永久保存，不受此限制。
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-title">数据备份与迁移</div>
+            <div class="settings-section">
+                <button class="sheet-item" id="btn-export">导出数据 (JSON)</button>
+                <button class="sheet-item" id="btn-import">导入数据 (覆盖当前)</button>
+                <input type="file" id="file-import" accept=".json" style="display:none;">
+            </div>
+            
+            <div class="version-info">
+                <img id="version-icon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Icon">
+                <div>吾记词典 v1.0.0</div>
+                <div style="margin-top:4px; font-size:11px; color:#A0A0A5;">Designed for pure English reading</div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -389,8 +526,19 @@
         const manifestLink = document.createElement('link'); manifestLink.rel = 'manifest';
         manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
         document.head.appendChild(manifestLink);
+        
+        // 把生成的 icon 也给版本信息用
+        window.APP_ICON_DATA_URL = iconDataURL;
     }
     setupAppIcon();
+    
+    // 初始化版本信息里的 icon
+    document.addEventListener('DOMContentLoaded', () => {
+        const vIcon = document.getElementById('version-icon');
+        if (vIcon && window.APP_ICON_DATA_URL) {
+            vIcon.src = window.APP_ICON_DATA_URL;
+        }
+    });
     // ===============================
 
     const API_URL = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
@@ -418,6 +566,7 @@
     function init() {
         loadHistory();
         renderHistory();
+        updateUsageUI();
         setupEvents();
     }
 
@@ -459,9 +608,14 @@
             return;
         }
         historySection.style.display = 'block';
-        historyList.innerHTML = historyWords.map(w => `
-            <div class="history-pill" onclick="searchWord('${w}')">${w}</div>
-        `).join('');
+        historyList.innerHTML = historyWords.map(w => {
+            const hasNote = !!personalNotes[w];
+            return `
+                <div class="history-pill ${hasNote ? 'has-note' : ''}" onclick="searchWord('${w}')">
+                    ${w} ${hasNote ? '<span style="font-size:12px;">💡</span>' : ''}
+                </div>
+            `;
+        }).join('');
     }
 
     // ==== 搜索与 API 调用 ====
@@ -483,6 +637,7 @@
             renderHistory(); 
             historySection.style.display = 'none';
             renderResult(wordCache[targetWord], true);
+            updateUsageUI(); // 更新用量
             return;
         }
 
@@ -508,6 +663,7 @@
             renderHistory(); 
             historySection.style.display = 'none';
             renderResult(data[0], false);
+            updateUsageUI(); // 更新用量
 
         } catch (error) {
             resultContainer.innerHTML = '<div class="status-msg">网络请求失败，请检查网络连接 📶</div>';
@@ -681,8 +837,89 @@
                 wordCache = {}; // 同时清空缓存数据
                 saveHistory();
                 renderHistory();
+                updateUsageUI();
             }
         });
+
+        // ==== 设置面板与导入导出 ====
+        document.getElementById('btn-settings').addEventListener('click', () => {
+            document.getElementById('settings-view').classList.add('show');
+        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            document.getElementById('settings-view').classList.remove('show');
+        });
+
+        // 导出
+        document.getElementById('btn-export').addEventListener('click', () => {
+            const data = {
+                historyWords,
+                wordCache,
+                personalNotes
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const dateStr = new Date().toISOString().slice(0,10).replace(/-/g,'');
+            a.download = `dictionary_backup_${dateStr}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        // 导入
+        document.getElementById('btn-import').addEventListener('click', () => {
+            document.getElementById('file-import').click();
+        });
+
+        document.getElementById('file-import').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if (data.historyWords) {
+                        if(confirm('导入将覆盖当前的生词本和备注，确认继续吗？')) {
+                            historyWords = data.historyWords || [];
+                            wordCache = data.wordCache || {};
+                            personalNotes = data.personalNotes || {};
+                            saveHistory();
+                            renderHistory();
+                            updateUsageUI();
+                            alert('导入成功！');
+                            document.getElementById('settings-view').classList.remove('show');
+                        }
+                    } else {
+                        alert('文件格式不正确');
+                    }
+                } catch (err) {
+                    alert('解析文件失败');
+                }
+                e.target.value = ''; // 重置 input
+            };
+            reader.readAsText(file);
+        });
+    }
+
+    function updateUsageUI() {
+        const count = historyWords.length;
+        const percentage = Math.min((count / MAX_HISTORY) * 100, 100);
+        
+        const usageText = document.getElementById('usage-text');
+        const usageBar = document.getElementById('usage-bar');
+        
+        if (usageText) usageText.textContent = `${count} / ${MAX_HISTORY} 词`;
+        if (usageBar) {
+            usageBar.style.width = `${percentage}%`;
+            // 如果快满了变成橙色/红色警告
+            if (percentage > 90) {
+                usageBar.style.background = 'var(--danger)';
+            } else if (percentage > 70) {
+                usageBar.style.background = 'var(--warning)';
+            } else {
+                usageBar.style.background = 'var(--primary)';
+            }
+        }
     }
 
     function escapeHtml(str) { return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
