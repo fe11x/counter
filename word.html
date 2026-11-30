@@ -190,6 +190,78 @@
         }
         .meaning-section:last-child { margin-bottom: 0; }
 
+        /* 个人备注区域 */
+        .note-container {
+            background: #FFF9C4; /* 淡黄色背景 */
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            color: var(--text-main);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            border: 1px solid #F6E58D;
+        }
+        .note-header {
+            font-size: 12px;
+            font-weight: 600;
+            color: #C0A000;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .note-text {
+            font-size: 15px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .btn-add-note {
+            background: none;
+            border: 1px dashed var(--border);
+            color: var(--text-second);
+            width: 100%;
+            padding: 10px;
+            border-radius: 12px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            transition: all 0.2s;
+        }
+        .btn-add-note:active { background: var(--bg-body); }
+        
+        .note-edit-area {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .note-edit-area textarea {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 15px;
+            font-family: inherit;
+            outline: none;
+            resize: vertical;
+            min-height: 80px;
+            background: #FAFAFA;
+        }
+        .note-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .btn-note-action {
+            padding: 6px 16px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .btn-note-cancel { background: var(--bg-body); color: var(--text-second); }
+        .btn-note-save { background: var(--primary); color: white; }
+
         .part-of-speech {
             font-size: 14px;
             font-weight: 600;
@@ -326,10 +398,12 @@
     // 缓存配置
     const STORAGE_KEY = 'word_history_list'; // 存单词顺序的数组
     const CACHE_KEY = 'word_data_cache';     // 存单词详情数据的字典
+    const NOTES_KEY = 'word_personal_notes'; // 存个人备注的字典
     const MAX_HISTORY = 1000;                // 最多缓存 1000 个单词
 
     let historyWords = [];
     let wordCache = {};
+    let personalNotes = {};
 
     // DOM 元素
     const searchInput = document.getElementById('search-input');
@@ -351,11 +425,13 @@
     function loadHistory() {
         try { historyWords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { historyWords = []; }
         try { wordCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { wordCache = {}; }
+        try { personalNotes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { personalNotes = {}; }
     }
 
     function saveHistory() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(historyWords));
         localStorage.setItem(CACHE_KEY, JSON.stringify(wordCache));
+        localStorage.setItem(NOTES_KEY, JSON.stringify(personalNotes));
     }
 
     function addWordToCache(word, data) {
@@ -454,6 +530,36 @@
             ? `<button class="btn-audio" onclick="playAudio('${audioUrl}')">🔊</button>` 
             : '';
 
+        // 构建个人备注块
+        let noteHtml = '';
+        const userNote = personalNotes[word.toLowerCase()];
+        if (userNote) {
+            noteHtml = `
+                <div class="note-container" id="note-display-${word}" onclick="editNote('${word}')" style="cursor:pointer;">
+                    <div class="note-header">💡 个人备注 <span style="font-weight:normal;font-size:10px;color:#C0A00080;">点击修改</span></div>
+                    <div class="note-text">${escapeHtml(userNote)}</div>
+                </div>
+                <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
+                    <textarea id="note-input-${word}">${escapeHtml(userNote)}</textarea>
+                    <div class="note-actions">
+                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word}')">取消</button>
+                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word}')">保存</button>
+                    </div>
+                </div>
+            `;
+        } else {
+            noteHtml = `
+                <button class="btn-add-note" id="btn-add-note-${word}" onclick="editNote('${word}')">+ 添加个人备注、语境或助记</button>
+                <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
+                    <textarea id="note-input-${word}" placeholder="写下你的助记、语境或随想..."></textarea>
+                    <div class="note-actions">
+                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word}')">取消</button>
+                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word}')">保存</button>
+                    </div>
+                </div>
+            `;
+        }
+
         let meaningsHtml = '';
         data.meanings.forEach(meaning => {
             const pos = meaning.partOfSpeech;
@@ -485,6 +591,7 @@
                     ${audioBtnHtml}
                 </div>
                 ${phoneticStr ? `<div class="word-phonetic">${phoneticStr}</div>` : ''}
+                ${noteHtml}
                 ${meaningsHtml}
             </div>
             
@@ -493,6 +600,50 @@
             </div>
         `;
     }
+
+    // ==== 个人备注交互 ====
+    window.editNote = function(word) {
+        const displayEl = document.getElementById(`note-display-${word}`);
+        const btnAddEl = document.getElementById(`btn-add-note-${word}`);
+        const editEl = document.getElementById(`note-edit-${word}`);
+        const inputEl = document.getElementById(`note-input-${word}`);
+        
+        if (displayEl) displayEl.style.display = 'none';
+        if (btnAddEl) btnAddEl.style.display = 'none';
+        editEl.style.display = 'flex';
+        inputEl.focus();
+        
+        // 光标移到最后
+        const len = inputEl.value.length;
+        inputEl.setSelectionRange(len, len);
+    };
+
+    window.cancelEditNote = function(word) {
+        // 重新渲染即可恢复状态
+        const targetWord = word.toLowerCase();
+        if (wordCache[targetWord]) {
+            renderResult(wordCache[targetWord], true);
+        }
+    };
+
+    window.saveNote = function(word) {
+        const targetWord = word.toLowerCase();
+        const inputEl = document.getElementById(`note-input-${word}`);
+        const val = inputEl.value.trim();
+        
+        if (val) {
+            personalNotes[targetWord] = val;
+        } else {
+            delete personalNotes[targetWord];
+        }
+        
+        saveHistory();
+        
+        // 重新渲染卡片
+        if (wordCache[targetWord]) {
+            renderResult(wordCache[targetWord], true);
+        }
+    };
 
     // ==== 辅助交互 ====
     window.playAudio = function(url) {
@@ -525,7 +676,7 @@
         });
 
         btnClear.addEventListener('click', () => {
-            if (confirm('确定清空历史记录及缓存吗？')) {
+            if (confirm('确定清空历史记录及缓存吗？(你的个人备注不会被删除)')) {
                 historyWords = [];
                 wordCache = {}; // 同时清空缓存数据
                 saveHistory();
@@ -533,6 +684,8 @@
             }
         });
     }
+
+    function escapeHtml(str) { return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
     init();
 </script>
