@@ -145,19 +145,6 @@
             position: relative;
         }
 
-        /* 缓存标志 */
-        .cache-badge {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            font-size: 11px;
-            color: var(--primary);
-            background: rgba(0, 122, 255, 0.1);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-weight: 600;
-        }
-
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
@@ -252,6 +239,19 @@
             font-weight: 600;
             color: var(--text-second);
         }
+        .btn-refresh {
+            background: rgba(0, 122, 255, 0.1);
+            border: none;
+            color: var(--primary);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .btn-refresh:active { transform: scale(0.95); }
+
         .history-list {
             display: flex;
             flex-direction: column;
@@ -295,16 +295,16 @@
             z-index: 1;
             background: var(--bg-card);
             border: 1px solid var(--border);
-            padding: 10px 14px; /* 减小上下padding，保持整体高度紧凑 */
+            padding: 10px 14px; 
             border-radius: 12px;
             cursor: pointer;
             box-shadow: var(--shadow);
             transition: transform 0.3s ease;
             display: flex;
-            flex-direction: column; /* 改为垂直排列分两行 */
+            flex-direction: column; 
             justify-content: center;
-            gap: 2px; /* 两行之间的间距 */
-            min-height: 58px; /* 保证有一个舒适的基础高度 */
+            gap: 2px; 
+            min-height: 58px; 
         }
         .history-card.swiping {
             transition: none;
@@ -322,7 +322,7 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            width: 90%; /* 留点空间给灯泡 */
+            width: 90%; 
         }
         .history-card-translation {
             font-size: 13px;
@@ -360,6 +360,17 @@
         .settings-content { padding: 20px; flex: 1; overflow-y: auto; }
         .settings-section { background: var(--bg-card); border-radius: 12px; padding: 0 16px; margin-bottom: 24px; }
         .settings-title { font-size: 13px; color: var(--text-second); margin: 0 0 8px 12px; }
+        .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+        .settings-row:last-child { border-bottom: none; }
+        
+        .toggle-wrap { display: flex; gap: 8px; }
+        .toggle-btn {
+            padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg-body); color: var(--text-second); font-size: 14px; cursor: pointer;
+        }
+        .toggle-btn.active {
+            background: var(--primary); color: white; border-color: var(--primary);
+        }
         
         .sheet-item { width: 100%; padding: 16px; background: var(--bg-card); border: none; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--text-main); cursor: pointer; text-align: left; }
         .sheet-item:last-child { border-bottom: none; }
@@ -435,6 +446,7 @@
         <div class="history-section" id="history-section">
             <div class="history-header">
                 <div class="history-title">生词本 / 离线缓存</div>
+                <button class="btn-refresh" id="btn-refresh" style="display:none;">换一批</button>
             </div>
             <div class="history-list" id="history-list"></div>
         </div>
@@ -453,6 +465,25 @@
             <button id="btn-close-settings">完成</button>
         </div>
         <div class="settings-content">
+            <div class="settings-title">复习与显示设置</div>
+            <div class="settings-section">
+                <div class="settings-row">
+                    <span style="font-size:15px; color:var(--text-main);">排序方式</span>
+                    <div class="toggle-wrap">
+                        <button class="toggle-btn" id="sort-time" onclick="setSortOrder('time')">时间逆序</button>
+                        <button class="toggle-btn" id="sort-random" onclick="setSortOrder('random')">随机显示</button>
+                    </div>
+                </div>
+                <div class="settings-row">
+                    <span style="font-size:15px; color:var(--text-main);">每页数量</span>
+                    <div class="toggle-wrap">
+                        <button class="toggle-btn" id="size-10" onclick="setPageSize(10)">10</button>
+                        <button class="toggle-btn" id="size-20" onclick="setPageSize(20)">20</button>
+                        <button class="toggle-btn" id="size-50" onclick="setPageSize(50)">50</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="settings-title">本地存储容量</div>
             <div class="settings-section">
                 <div class="usage-row">
@@ -535,18 +566,28 @@
     let wordCache = {};
     let personalNotes = {};
 
+    // 设置与分页状态
+    let sortOrder = 'time';
+    let pageSize = 20;
+    let currentHistoryPage = 0;
+    let displayWords = [];
+
     // DOM 元素
     const searchInput = document.getElementById('search-input');
     const btnSearch = document.getElementById('btn-search');
     const resultContainer = document.getElementById('result-container');
     const historySection = document.getElementById('history-section');
     const historyList = document.getElementById('history-list');
+    const btnRefresh = document.getElementById('btn-refresh');
 
     let activeSwipeId = null;
 
     function init() {
         loadHistory();
+        loadSettings();
+        updateDisplayWords();
         renderHistory();
+        updateSettingsUI();
         updateUsageUI();
         setupEvents();
     }
@@ -556,6 +597,11 @@
         try { historyWords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { historyWords = []; }
         try { wordCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { wordCache = {}; }
         try { personalNotes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { personalNotes = {}; }
+    }
+
+    function loadSettings() {
+        sortOrder = localStorage.getItem('word_settings_sort') || 'time';
+        pageSize = parseInt(localStorage.getItem('word_settings_size')) || 20;
     }
 
     function saveHistory() {
@@ -578,15 +624,42 @@
         }
         
         saveHistory();
+        updateDisplayWords();
+        currentHistoryPage = 0;
+    }
+
+    function shuffle(array) {
+        let currentIndex = array.length, randomIndex;
+        while (currentIndex != 0) {
+            randomIndex = Math.floor(Math.random() * currentIndex);
+            currentIndex--;
+            [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+        }
+        return array;
+    }
+
+    function updateDisplayWords() {
+        if (sortOrder === 'random') {
+            displayWords = shuffle([...historyWords]);
+        } else {
+            displayWords = [...historyWords];
+        }
     }
 
     function renderHistory() {
-        if (historyWords.length === 0) {
+        if (displayWords.length === 0) {
             historySection.style.display = 'none';
             return;
         }
         historySection.style.display = 'block';
-        historyList.innerHTML = historyWords.map(w => {
+        
+        const totalPages = Math.ceil(displayWords.length / pageSize);
+        if (currentHistoryPage >= totalPages && totalPages > 0) currentHistoryPage = 0;
+        
+        const start = currentHistoryPage * pageSize;
+        const pageData = displayWords.slice(start, start + pageSize);
+
+        historyList.innerHTML = pageData.map(w => {
             const hasNote = !!personalNotes[w];
             const cacheData = wordCache[w];
             let translationText = '';
@@ -611,6 +684,13 @@
             `;
         }).join('');
 
+        if (displayWords.length > pageSize) {
+            btnRefresh.style.display = 'block';
+            btnRefresh.textContent = `换一批 (${currentHistoryPage + 1}/${totalPages})`;
+        } else {
+            btnRefresh.style.display = 'none';
+        }
+
         bindSwipeEvents();
     }
 
@@ -623,11 +703,45 @@
         historyWords = historyWords.filter(w => w !== word);
         delete wordCache[word];
         saveHistory();
+        
+        // 更新显示列表
+        displayWords = displayWords.filter(w => w !== word);
+        // 如果当前页删空了且不是第一页，往前翻一页
+        const totalPages = Math.ceil(displayWords.length / pageSize);
+        if (currentHistoryPage >= totalPages && currentHistoryPage > 0) {
+            currentHistoryPage--;
+        }
         renderHistory();
         updateUsageUI();
     };
 
-    // ==== 左滑手势逻辑 (支持触摸与鼠标拖拽) ====
+    // ==== 设置面板相关方法 ====
+    window.setSortOrder = function(order) {
+        sortOrder = order;
+        localStorage.setItem('word_settings_sort', order);
+        currentHistoryPage = 0;
+        updateDisplayWords();
+        renderHistory();
+        updateSettingsUI();
+    };
+
+    window.setPageSize = function(size) {
+        pageSize = size;
+        localStorage.setItem('word_settings_size', size);
+        currentHistoryPage = 0;
+        renderHistory();
+        updateSettingsUI();
+    };
+
+    function updateSettingsUI() {
+        document.getElementById('sort-time').classList.toggle('active', sortOrder === 'time');
+        document.getElementById('sort-random').classList.toggle('active', sortOrder === 'random');
+        document.getElementById('size-10').classList.toggle('active', pageSize === 10);
+        document.getElementById('size-20').classList.toggle('active', pageSize === 20);
+        document.getElementById('size-50').classList.toggle('active', pageSize === 50);
+    }
+
+    // ==== 左滑手势逻辑 ====
     function bindSwipeEvents() {
         const items = document.querySelectorAll('.swipe-wrapper');
         const SWIPE_THRESHOLD = -40; // 超过此像素展开
@@ -640,7 +754,6 @@
             item.addEventListener('pointerdown', (e) => {
                 if (e.target.classList.contains('action-delete')) return;
                 
-                // 只响应鼠标左键或触摸
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
 
                 item.setPointerCapture(e.pointerId);
@@ -708,7 +821,7 @@
             addWordToCache(targetWord, wordCache[targetWord]);
             renderHistory(); 
             historySection.style.display = 'none';
-            renderResult(wordCache[targetWord], true);
+            renderResult(wordCache[targetWord], false); // 不再传入isFromCache显示小徽章
             updateUsageUI();
             return;
         }
@@ -754,13 +867,10 @@
     // ==== 结果渲染 ====
     function renderResult(data, isFromCache) {
         const word = data.word;
-        const cacheBadge = isFromCache ? `<div class="cache-badge">⚡️ 本地缓存</div>` : '';
-        
         let noteHtml = getNoteHtml(word);
 
         resultContainer.innerHTML = `
             <div class="result-card">
-                ${cacheBadge}
                 <div class="word-header" style="margin-bottom: 20px;">
                     <div class="word-title" style="font-size: 24px; word-break: break-word;">${escapeHtml(word)}</div>
                 </div>
@@ -827,7 +937,7 @@
     window.cancelEditNote = function(word) {
         const targetWord = word.toLowerCase();
         if (wordCache[targetWord]) {
-            renderResult(wordCache[targetWord], true);
+            renderResult(wordCache[targetWord], false);
         }
     };
 
@@ -845,7 +955,7 @@
         saveHistory();
         
         if (wordCache[targetWord]) {
-            renderResult(wordCache[targetWord], true);
+            renderResult(wordCache[targetWord], false);
         }
     };
 
@@ -867,6 +977,20 @@
                 resultContainer.innerHTML = '';
                 renderHistory();
             }
+        });
+
+        // ==== “换一批”按钮 ====
+        btnRefresh.addEventListener('click', () => {
+            currentHistoryPage++;
+            const totalPages = Math.ceil(displayWords.length / pageSize);
+            if (currentHistoryPage >= totalPages) {
+                currentHistoryPage = 0;
+                // 如果是随机模式，循环一圈后重新打乱
+                if (sortOrder === 'random') {
+                    updateDisplayWords();
+                }
+            }
+            renderHistory();
         });
 
         // ==== 设置面板与导入导出 ====
@@ -910,6 +1034,8 @@
                             wordCache = data.wordCache || {};
                             personalNotes = data.personalNotes || {};
                             saveHistory();
+                            updateDisplayWords();
+                            currentHistoryPage = 0;
                             renderHistory();
                             updateUsageUI();
                             alert('导入成功！');
