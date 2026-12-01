@@ -89,7 +89,7 @@
 
         .search-input-wrap input {
             width: 100%;
-            padding: 12px 16px 12px 36px;
+            padding: 12px 36px 12px 36px;
             border-radius: 12px;
             border: none;
             background: var(--bg-card);
@@ -106,6 +106,26 @@
             transform: translateY(-50%);
             color: var(--text-second);
         }
+
+        .btn-clear {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #E5E5EA;
+            color: #8E8E93;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+        .btn-clear:active { background: #D1D1D6; }
 
         .btn-search {
             background: var(--primary);
@@ -441,6 +461,7 @@
             <div class="search-input-wrap">
                 <span class="search-icon">🔍</span>
                 <input type="text" id="search-input" placeholder="输入英文单词或句子..." autocomplete="off">
+                <button class="btn-clear" id="btn-clear" style="display:none;">✕</button>
             </div>
             <button class="btn-search" id="btn-search">翻译</button>
         </div>
@@ -604,6 +625,7 @@
 
     // DOM 元素
     const searchInput = document.getElementById('search-input');
+    const btnClear = document.getElementById('btn-clear');
     const btnSearch = document.getElementById('btn-search');
     const resultContainer = document.getElementById('result-container');
     const historySection = document.getElementById('history-section');
@@ -855,6 +877,8 @@
             historySection.style.display = 'none';
             renderResult(wordCache[targetWord], false); // 不再传入isFromCache显示小徽章
             updateUsageUI();
+            searchInput.value = '';
+            btnClear.style.display = 'none';
             return;
         }
 
@@ -897,6 +921,8 @@
                 historySection.style.display = 'none';
                 renderResult(resultData, false);
                 updateUsageUI();
+                searchInput.value = '';
+                btnClear.style.display = 'none';
             } else {
                 throw new Error("翻译结果为空");
             }
@@ -1008,6 +1034,7 @@
 
     window.backToHistory = function() {
         searchInput.value = '';
+        btnClear.style.display = 'none';
         resultContainer.innerHTML = '';
         renderHistory();
     };
@@ -1020,10 +1047,20 @@
         });
 
         searchInput.addEventListener('input', (e) => {
-            if (e.target.value.trim() === '') {
+            const val = e.target.value;
+            btnClear.style.display = val.length > 0 ? 'flex' : 'none';
+            if (val.trim() === '') {
                 resultContainer.innerHTML = '';
                 renderHistory();
             }
+        });
+
+        btnClear.addEventListener('click', () => {
+            searchInput.value = '';
+            btnClear.style.display = 'none';
+            resultContainer.innerHTML = '';
+            renderHistory();
+            searchInput.focus();
         });
 
         // ==== “换一批”按钮 ====
