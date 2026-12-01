@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="吾记词典">
-    <title>极简词典</title>
+    <meta name="apple-mobile-web-app-title" content="吾记翻译">
+    <title>极简翻译</title>
     <style>
         :root {
             --primary: #007AFF; 
@@ -15,6 +15,8 @@
             --text-main: #1C1C1E;
             --text-second: #8E8E93;
             --border: #E5E5EA;
+            --danger: #FF3B30;
+            --warning: #FF9500;
             --shadow: 0 4px 12px rgba(0,0,0,0.05);
         }
 
@@ -30,6 +32,7 @@
             background-color: var(--bg-body);
             color: var(--text-main);
             line-height: 1.5;
+            overflow-x: hidden;
         }
 
         .app-container {
@@ -160,53 +163,9 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        .word-header {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 10px;
-            padding-right: 50px; /* 给缓存标签留空间 */
-        }
-
-        .word-title {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .btn-audio {
-            background: rgba(0, 122, 255, 0.1);
-            color: var(--primary);
-            border: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            cursor: pointer;
-            transition: transform 0.1s;
-            flex-shrink: 0;
-        }
-        .btn-audio:active { transform: scale(0.9); }
-
-        .word-phonetic {
-            font-size: 16px;
-            color: var(--primary);
-            margin-bottom: 20px;
-            font-family: monospace;
-        }
-
-        /* 释义块 */
-        .meaning-section {
-            margin-bottom: 20px;
-        }
-        .meaning-section:last-child { margin-bottom: 0; }
-
         /* 个人备注区域 */
         .note-container {
-            background: #FFF9C4; /* 淡黄色背景 */
+            background: #FFF9C4; 
             border-radius: 12px;
             padding: 12px 16px;
             margin-bottom: 20px;
@@ -264,6 +223,7 @@
             display: flex;
             justify-content: flex-end;
             gap: 10px;
+            margin-bottom: 10px;
         }
         .btn-note-action {
             padding: 6px 16px;
@@ -276,37 +236,7 @@
         .btn-note-cancel { background: var(--bg-body); color: var(--text-second); }
         .btn-note-save { background: var(--primary); color: white; }
 
-        .part-of-speech {
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text-main);
-            background: var(--bg-body);
-            padding: 4px 10px;
-            border-radius: 8px;
-            display: inline-block;
-            margin-bottom: 12px;
-            text-transform: italic;
-        }
-
-        .definition-item {
-            margin-bottom: 12px;
-            padding-left: 12px;
-            border-left: 3px solid var(--primary);
-        }
-
-        .definition-text {
-            font-size: 16px;
-            color: var(--text-main);
-            margin-bottom: 4px;
-        }
-
-        .definition-example {
-            font-size: 14px;
-            color: var(--text-second);
-            font-style: italic;
-        }
-
-        /* 历史记录 */
+        /* 历史记录/时间轴 */
         .history-section {
             margin-top: 10px;
         }
@@ -314,7 +244,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 16px;
             padding: 0 4px;
         }
         .history-title {
@@ -331,27 +261,86 @@
         }
         .history-list {
             display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
+            flex-direction: column;
+            gap: 12px;
+            overflow-x: hidden;
         }
-        .history-pill {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            padding: 8px 16px;
-            border-radius: 20px;
+
+        /* 左滑容器 */
+        .swipe-wrapper {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            background: var(--bg-body);
+            width: 100%;
+        }
+
+        /* 底部的删除按钮 */
+        .swipe-actions {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            display: flex;
+        }
+        .action-delete {
+            width: 70px;
+            border: none;
+            background: var(--danger);
+            color: white;
             font-size: 15px;
-            color: var(--text-main);
-            cursor: pointer;
-            box-shadow: var(--shadow);
-            transition: transform 0.1s;
+            font-weight: 500;
             display: flex;
             align-items: center;
-            gap: 4px;
+            justify-content: center;
+            cursor: pointer;
         }
-        .history-pill:active { transform: scale(0.95); }
-        .history-pill.has-note {
+
+        /* 滑动的卡片主体 */
+        .history-card {
+            position: relative;
+            z-index: 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 16px;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease;
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+        }
+        .history-card.swiping {
+            transition: none;
+        }
+        .history-card:active { transform: scale(0.98); }
+        .history-card.has-note {
             border-color: #F6E58D;
             background: #FFFBF0;
+        }
+        
+        .history-card-word {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-shrink: 0;
+            max-width: 45%;
+        }
+        .history-card-translation {
+            font-size: 14px;
+            color: var(--text-second);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        .history-card-note-icon {
+            font-size: 14px;
+            flex-shrink: 0;
         }
 
         /* 设置弹出层 */
@@ -527,12 +516,10 @@
         manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
         document.head.appendChild(manifestLink);
         
-        // 把生成的 icon 也给版本信息用
         window.APP_ICON_DATA_URL = iconDataURL;
     }
     setupAppIcon();
     
-    // 初始化版本信息里的 icon
     document.addEventListener('DOMContentLoaded', () => {
         const vIcon = document.getElementById('version-icon');
         if (vIcon && window.APP_ICON_DATA_URL) {
@@ -544,10 +531,10 @@
     const TRANSLATE_API_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=';
     
     // 缓存配置
-    const STORAGE_KEY = 'word_history_list'; // 存单词顺序的数组
-    const CACHE_KEY = 'word_data_cache';     // 存单词详情数据的字典
-    const NOTES_KEY = 'word_personal_notes'; // 存个人备注的字典
-    const MAX_HISTORY = 1000;                // 最多缓存 1000 个单词
+    const STORAGE_KEY = 'word_history_list'; 
+    const CACHE_KEY = 'word_data_cache';     
+    const NOTES_KEY = 'word_personal_notes'; 
+    const MAX_HISTORY = 1000;                
 
     let historyWords = [];
     let wordCache = {};
@@ -561,7 +548,7 @@
     const historyList = document.getElementById('history-list');
     const btnClear = document.getElementById('btn-clear');
 
-    let currentAudio = null;
+    let activeSwipeId = null;
 
     function init() {
         loadHistory();
@@ -570,7 +557,7 @@
         setupEvents();
     }
 
-    // ==== 数据管理 (包含 LRU 淘汰机制) ====
+    // ==== 数据管理 ====
     function loadHistory() {
         try { historyWords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { historyWords = []; }
         try { wordCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { wordCache = {}; }
@@ -586,17 +573,14 @@
     function addWordToCache(word, data) {
         word = word.toLowerCase();
         
-        // 更新历史记录顺序 (移到最前)
         historyWords = historyWords.filter(w => w !== word);
         historyWords.unshift(word);
         
-        // 存储详细数据
         wordCache[word] = data;
 
-        // 容量控制：超过最大数量时，淘汰最旧的记录
         while (historyWords.length > MAX_HISTORY) {
             const oldestWord = historyWords.pop();
-            delete wordCache[oldestWord]; // 清除字典中的数据
+            delete wordCache[oldestWord];
         }
         
         saveHistory();
@@ -610,13 +594,110 @@
         historySection.style.display = 'block';
         historyList.innerHTML = historyWords.map(w => {
             const hasNote = !!personalNotes[w];
+            const cacheData = wordCache[w];
+            let translationText = '';
+            if (cacheData && cacheData.translation) {
+                translationText = cacheData.translation;
+            }
+            
+            const safeWord = w.replace(/'/g, "\\'");
+            const safeHtmlWord = escapeHtml(w);
+
             return `
-                <div class="history-pill ${hasNote ? 'has-note' : ''}" onclick="searchWord('${w}')">
-                    ${w} ${hasNote ? '<span style="font-size:12px;">💡</span>' : ''}
+                <div class="swipe-wrapper" data-word="${safeHtmlWord}">
+                    <div class="swipe-actions">
+                        <button class="action-delete" onclick="deleteHistoryWord('${safeWord}')">删除</button>
+                    </div>
+                    <div class="history-card ${hasNote ? 'has-note' : ''}" onclick="wrapWord(event, '${safeWord}')">
+                        <div class="history-card-word">${safeHtmlWord}</div>
+                        <div class="history-card-translation">${escapeHtml(translationText)}</div>
+                        ${hasNote ? '<div class="history-card-note-icon">💡</div>' : ''}
+                    </div>
                 </div>
             `;
         }).join('');
+
+        bindSwipeEvents();
     }
+
+    const wrapWord = function(event, word) {
+        if (activeSwipeId) return;
+        searchWord(word);
+    };
+
+    window.deleteHistoryWord = function(word) {
+        historyWords = historyWords.filter(w => w !== word);
+        delete wordCache[word];
+        saveHistory();
+        renderHistory();
+        updateUsageUI();
+    };
+
+    // ==== 左滑手势逻辑 (支持触摸与鼠标拖拽) ====
+    function bindSwipeEvents() {
+        const items = document.querySelectorAll('.swipe-wrapper');
+        const SWIPE_THRESHOLD = -40; // 超过此像素展开
+
+        items.forEach(item => {
+            const content = item.querySelector('.history-card');
+            let startX = 0, currentX = 0;
+            let isSwiping = false;
+
+            item.addEventListener('pointerdown', (e) => {
+                if (e.target.classList.contains('action-delete')) return;
+                
+                // 只响应鼠标左键或触摸
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+                item.setPointerCapture(e.pointerId);
+                startX = e.clientX;
+                isSwiping = true;
+                content.classList.add('swiping');
+                
+                if (activeSwipeId && activeSwipeId !== item) {
+                    const activeContent = activeSwipeId.querySelector('.history-card');
+                    if (activeContent) activeContent.style.transform = `translateX(0px)`;
+                    activeSwipeId = null;
+                }
+            });
+
+            item.addEventListener('pointermove', (e) => {
+                if (!isSwiping) return;
+                const deltaX = e.clientX - startX;
+                if (deltaX < 0) {
+                    currentX = Math.max(deltaX, -70); 
+                    content.style.transform = `translateX(${currentX}px)`;
+                }
+            });
+
+            const handlePointerEnd = (e) => {
+                if (!isSwiping) return;
+                isSwiping = false;
+                item.releasePointerCapture(e.pointerId);
+                content.classList.remove('swiping');
+                
+                if (currentX < SWIPE_THRESHOLD) {
+                    content.style.transform = `translateX(-70px)`;
+                    activeSwipeId = item;
+                } else {
+                    content.style.transform = `translateX(0px)`;
+                    if(activeSwipeId === item) activeSwipeId = null;
+                }
+                currentX = 0;
+            };
+
+            item.addEventListener('pointerup', handlePointerEnd);
+            item.addEventListener('pointercancel', handlePointerEnd);
+        });
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+        if (activeSwipeId && !activeSwipeId.contains(e.target)) {
+            const activeContent = activeSwipeId.querySelector('.history-card');
+            if (activeContent) activeContent.style.transform = `translateX(0px)`;
+            activeSwipeId = null;
+        }
+    });
 
     // ==== 搜索与 API 调用 ====
     async function searchWord(word) {
@@ -626,22 +707,18 @@
         if (!word) return;
         const targetWord = word.toLowerCase();
         
-        // UI 状态切换
         searchInput.blur();
         historySection.style.display = 'none';
 
-        // 1. 优先查本地缓存 (极速秒开 & 支持离线)
         if (wordCache[targetWord]) {
-            // 如果缓存里有，直接渲染，并把它移动到历史记录最前面
             addWordToCache(targetWord, wordCache[targetWord]);
             renderHistory(); 
             historySection.style.display = 'none';
             renderResult(wordCache[targetWord], true);
-            updateUsageUI(); // 更新用量
+            updateUsageUI();
             return;
         }
 
-        // 2. 缓存没有，走网络请求
         resultContainer.innerHTML = '<div class="status-msg">正在翻译... ⏳</div>';
 
         try {
@@ -701,7 +778,7 @@
             </div>
             
             <div style="text-align:center; margin-top: 20px;">
-                <button class="history-pill" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none;">← 返回生词本</button>
+                <button class="history-card" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none; font-size: 16px; padding: 10px;">← 返回生词本</button>
             </div>
         `;
     }
@@ -711,26 +788,26 @@
         const userNote = personalNotes[word.toLowerCase()];
         if (userNote) {
             return `
-                <div class="note-container" id="note-display-${word}" onclick="editNote('${word}')" style="cursor:pointer;">
+                <div class="note-container" id="note-display-${word}" onclick="editNote('${word.replace(/'/g, "\\'")}')" style="cursor:pointer;">
                     <div class="note-header">💡 个人备注 <span style="font-weight:normal;font-size:10px;color:#C0A00080;">点击修改</span></div>
                     <div class="note-text">${escapeHtml(userNote)}</div>
                 </div>
                 <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
                     <textarea id="note-input-${word}">${escapeHtml(userNote)}</textarea>
                     <div class="note-actions">
-                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word}')">取消</button>
-                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word}')">保存</button>
+                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word.replace(/'/g, "\\'")}')">取消</button>
+                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word.replace(/'/g, "\\'")}')">保存</button>
                     </div>
                 </div>
             `;
         } else {
             return `
-                <button class="btn-add-note" id="btn-add-note-${word}" onclick="editNote('${word}')">+ 添加个人备注、语境或助记</button>
+                <button class="btn-add-note" id="btn-add-note-${word}" onclick="editNote('${word.replace(/'/g, "\\'")}')">+ 添加个人备注、语境或助记</button>
                 <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
                     <textarea id="note-input-${word}" placeholder="写下你的助记、语境或随想..."></textarea>
                     <div class="note-actions">
-                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word}')">取消</button>
-                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word}')">保存</button>
+                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word.replace(/'/g, "\\'")}')">取消</button>
+                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word.replace(/'/g, "\\'")}')">保存</button>
                     </div>
                 </div>
             `;
@@ -749,13 +826,11 @@
         editEl.style.display = 'flex';
         inputEl.focus();
         
-        // 光标移到最后
         const len = inputEl.value.length;
         inputEl.setSelectionRange(len, len);
     };
 
     window.cancelEditNote = function(word) {
-        // 重新渲染即可恢复状态
         const targetWord = word.toLowerCase();
         if (wordCache[targetWord]) {
             renderResult(wordCache[targetWord], true);
@@ -775,20 +850,9 @@
         
         saveHistory();
         
-        // 重新渲染卡片
         if (wordCache[targetWord]) {
             renderResult(wordCache[targetWord], true);
         }
-    };
-
-    // ==== 辅助交互 ====
-    window.playAudio = function(url) {
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio.currentTime = 0;
-        }
-        currentAudio = new Audio(url);
-        currentAudio.play().catch(e => console.log('播放音频失败(可能处于完全离线状态)'));
     };
 
     window.backToHistory = function() {
@@ -814,7 +878,7 @@
         btnClear.addEventListener('click', () => {
             if (confirm('确定清空历史记录及缓存吗？(你的个人备注不会被删除)')) {
                 historyWords = [];
-                wordCache = {}; // 同时清空缓存数据
+                wordCache = {}; 
                 saveHistory();
                 renderHistory();
                 updateUsageUI();
@@ -829,7 +893,6 @@
             document.getElementById('settings-view').classList.remove('show');
         });
 
-        // 导出
         document.getElementById('btn-export').addEventListener('click', () => {
             const data = {
                 historyWords,
@@ -846,7 +909,6 @@
             URL.revokeObjectURL(url);
         });
 
-        // 导入
         document.getElementById('btn-import').addEventListener('click', () => {
             document.getElementById('file-import').click();
         });
@@ -875,7 +937,7 @@
                 } catch (err) {
                     alert('解析文件失败');
                 }
-                e.target.value = ''; // 重置 input
+                e.target.value = ''; 
             };
             reader.readAsText(file);
         });
@@ -891,7 +953,6 @@
         if (usageText) usageText.textContent = `${count} / ${MAX_HISTORY} 词`;
         if (usageBar) {
             usageBar.style.width = `${percentage}%`;
-            // 如果快满了变成橙色/红色警告
             if (percentage > 90) {
                 usageBar.style.background = 'var(--danger)';
             } else if (percentage > 70) {
