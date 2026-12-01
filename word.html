@@ -244,20 +244,13 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
             padding: 0 4px;
         }
         .history-title {
             font-size: 14px;
             font-weight: 600;
             color: var(--text-second);
-        }
-        .btn-clear {
-            background: none;
-            border: none;
-            color: var(--danger);
-            font-size: 13px;
-            cursor: pointer;
         }
         .history-list {
             display: flex;
@@ -269,7 +262,7 @@
         /* 左滑容器 */
         .swipe-wrapper {
             position: relative;
-            border-radius: 16px;
+            border-radius: 12px;
             overflow: hidden;
             background: var(--bg-body);
             width: 100%;
@@ -302,14 +295,16 @@
             z-index: 1;
             background: var(--bg-card);
             border: 1px solid var(--border);
-            padding: 16px;
-            border-radius: 16px;
+            padding: 10px 14px; /* 减小上下padding，保持整体高度紧凑 */
+            border-radius: 12px;
             cursor: pointer;
             box-shadow: var(--shadow);
             transition: transform 0.3s ease;
             display: flex;
-            align-items: baseline;
-            gap: 10px;
+            flex-direction: column; /* 改为垂直排列分两行 */
+            justify-content: center;
+            gap: 2px; /* 两行之间的间距 */
+            min-height: 58px; /* 保证有一个舒适的基础高度 */
         }
         .history-card.swiping {
             transition: none;
@@ -321,26 +316,27 @@
         }
         
         .history-card-word {
-            font-size: 17px;
+            font-size: 16px;
             font-weight: 600;
             color: var(--text-main);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            flex-shrink: 0;
-            max-width: 45%;
+            width: 90%; /* 留点空间给灯泡 */
         }
         .history-card-translation {
-            font-size: 14px;
+            font-size: 13px;
             color: var(--text-second);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            flex: 1;
+            width: 100%;
         }
         .history-card-note-icon {
+            position: absolute;
+            top: 10px;
+            right: 12px;
             font-size: 14px;
-            flex-shrink: 0;
         }
 
         /* 设置弹出层 */
@@ -439,7 +435,6 @@
         <div class="history-section" id="history-section">
             <div class="history-header">
                 <div class="history-title">生词本 / 离线缓存</div>
-                <button class="btn-clear" id="btn-clear">清空</button>
             </div>
             <div class="history-list" id="history-list"></div>
         </div>
@@ -546,7 +541,6 @@
     const resultContainer = document.getElementById('result-container');
     const historySection = document.getElementById('history-section');
     const historyList = document.getElementById('history-list');
-    const btnClear = document.getElementById('btn-clear');
 
     let activeSwipeId = null;
 
@@ -872,16 +866,6 @@
             if (e.target.value.trim() === '') {
                 resultContainer.innerHTML = '';
                 renderHistory();
-            }
-        });
-
-        btnClear.addEventListener('click', () => {
-            if (confirm('确定清空历史记录及缓存吗？(你的个人备注不会被删除)')) {
-                historyWords = [];
-                wordCache = {}; 
-                saveHistory();
-                renderHistory();
-                updateUsageUI();
             }
         });
 
