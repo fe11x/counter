@@ -286,6 +286,7 @@
             overflow: hidden;
             background: var(--bg-body);
             width: 100%;
+            touch-action: pan-y; /* 允许纵向滚动，禁止横向默认行为 */
         }
 
         /* 底部的删除按钮 */
@@ -824,6 +825,12 @@
                 if (!isSwiping) return;
                 const deltaX = e.clientX - startX;
                 if (Math.abs(deltaX) > 5) hasMoved = true; // 移动超过5px认为是滑动
+                
+                // 【左滑删除拦截】如果是明显的横向滑动，阻止默认的滚动和刷新行为
+                if (e.pointerType === 'touch' && Math.abs(deltaX) > 10 && e.cancelable) {
+                    e.preventDefault();
+                }
+
                 if (deltaX < 0) {
                     currentX = Math.max(deltaX, -70); 
                     content.style.transform = `translateX(${currentX}px)`;
@@ -1080,12 +1087,47 @@
         // ==== 单词详情页：左右滑动手势 ====
         let detailTouchStartX = 0;
         let detailTouchStartY = 0;
+        let isDetailHorizontalSwipe = false; // 标记是否确认为横向滑动
+        let isDetailVerticalSwipe = false;   // 标记是否确认为纵向滑动
 
         resultContainer.addEventListener('touchstart', (e) => {
             if (!currentViewedWord) return;
             detailTouchStartX = e.changedTouches[0].screenX;
             detailTouchStartY = e.changedTouches[0].screenY;
+            isDetailHorizontalSwipe = false;
+            isDetailVerticalSwipe = false;
         }, {passive: true});
+
+        resultContainer.addEventListener('touchmove', (e) => {
+            if (!currentViewedWord) return;
+            
+            // 忽略文本框、多行文本输入框上的滑动
+            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+            const currentX = e.changedTouches[0].screenX;
+            const currentY = e.changedTouches[0].screenY;
+            const diffX = Math.abs(detailTouchStartX - currentX);
+            const diffY = Math.abs(detailTouchStartY - currentY);
+
+            // 如果还没有确定滑动方向，先判断
+            if (!isDetailHorizontalSwipe && !isDetailVerticalSwipe) {
+                // 如果滑动距离超过一定阈值（比如 10px）再做判断
+                if (diffX > 10 || diffY > 10) {
+                    if (diffX > diffY) {
+                        isDetailHorizontalSwipe = true;
+                    } else {
+                        isDetailVerticalSwipe = true;
+                    }
+                }
+            }
+
+            // 如果确认为是横向滑动，则阻止浏览器的默认纵向滚动行为
+            if (isDetailHorizontalSwipe) {
+                if (e.cancelable) {
+                    e.preventDefault();
+                }
+            }
+        }, {passive: false}); // passive 必须为 false 才能使用 preventDefault
 
         resultContainer.addEventListener('touchend', (e) => {
             if (!currentViewedWord) return;
