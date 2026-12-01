@@ -622,6 +622,7 @@
     let pageSize = 20;
     let currentHistoryPage = 0;
     let displayWords = [];
+    let currentViewedWord = null; // 当前正在查看详情的单词
 
     // DOM 元素
     const searchInput = document.getElementById('search-input');
@@ -724,11 +725,11 @@
             const safeHtmlWord = escapeHtml(w);
 
             return `
-                <div class="swipe-wrapper" data-word="${safeHtmlWord}">
+                <div class="swipe-wrapper" data-word="${safeHtmlWord}" data-raw-word="${safeWord}">
                     <div class="swipe-actions">
                         <button class="action-delete" onclick="deleteHistoryWord('${safeWord}')">删除</button>
                     </div>
-                    <div class="history-card ${hasNote ? 'has-note' : ''}" onclick="wrapWord(event, '${safeWord}')">
+                    <div class="history-card ${hasNote ? 'has-note' : ''}">
                         <div class="history-card-word">${safeHtmlWord}</div>
                         <div class="history-card-translation">${escapeHtml(translationText)}</div>
                         ${hasNote ? '<div class="history-card-note-icon">💡</div>' : ''}
@@ -746,11 +747,6 @@
 
         bindSwipeEvents();
     }
-
-    const wrapWord = function(event, word) {
-        if (activeSwipeId) return;
-        searchWord(word);
-    };
 
     window.deleteHistoryWord = function(word) {
         historyWords = historyWords.filter(w => w !== word);
@@ -804,6 +800,7 @@
             const content = item.querySelector('.history-card');
             let startX = 0, currentX = 0;
             let isSwiping = false;
+            let hasMoved = false; // 用于区分是滑动还是点击
 
             item.addEventListener('pointerdown', (e) => {
                 if (e.target.classList.contains('action-delete')) return;
@@ -813,6 +810,7 @@
                 item.setPointerCapture(e.pointerId);
                 startX = e.clientX;
                 isSwiping = true;
+                hasMoved = false;
                 content.classList.add('swiping');
                 
                 if (activeSwipeId && activeSwipeId !== item) {
@@ -825,6 +823,7 @@
             item.addEventListener('pointermove', (e) => {
                 if (!isSwiping) return;
                 const deltaX = e.clientX - startX;
+                if (Math.abs(deltaX) > 5) hasMoved = true; // 移动超过5px认为是滑动
                 if (deltaX < 0) {
                     currentX = Math.max(deltaX, -70); 
                     content.style.transform = `translateX(${currentX}px)`;
@@ -842,7 +841,20 @@
                     activeSwipeId = item;
                 } else {
                     content.style.transform = `translateX(0px)`;
-                    if(activeSwipeId === item) activeSwipeId = null;
+                    
+                    // 手动处理点击判定
+                    if (!hasMoved) {
+                        if (activeSwipeId === item) {
+                            // 点击已展开的卡片，合上它
+                            activeSwipeId = null;
+                        } else if (!activeSwipeId) {
+                            // 正常的点击进入详情页
+                            const rawWord = item.getAttribute('data-raw-word');
+                            if (rawWord) searchWord(rawWord);
+                        }
+                    } else {
+                        if(activeSwipeId === item) activeSwipeId = null;
+                    }
                 }
                 currentX = 0;
             };
@@ -940,6 +952,7 @@
     // ==== 结果渲染 ====
     function renderResult(data, isFromCache) {
         const word = data.word;
+        currentViewedWord = word.toLowerCase();
         let noteHtml = getNoteHtml(word);
 
         resultContainer.innerHTML = `
@@ -1033,6 +1046,7 @@
     };
 
     window.backToHistory = function() {
+        currentViewedWord = null;
         searchInput.value = '';
         btnClear.style.display = 'none';
         resultContainer.innerHTML = '';
@@ -1061,6 +1075,45 @@
             resultContainer.innerHTML = '';
             renderHistory();
             searchInput.focus();
+        });
+
+        // ==== 单词详情页：左右滑动手势 ====
+        let detailTouchStartX = 0;
+        let detailTouchStartY = 0;
+
+        resultContainer.addEventListener('touchstart', (e) => {
+            if (!currentViewedWord) return;
+            detailTouchStartX = e.changedTouches[0].screenX;
+            detailTouchStartY = e.changedTouches[0].screenY;
+        }, {passive: true});
+
+        resultContainer.addEventListener('touchend', (e) => {
+            if (!currentViewedWord) return;
+            
+            // 忽略文本框、多行文本输入框上的滑动（防止跟修改备注冲突）
+            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+
+            const endX = e.changedTouches[0].screenX;
+            const endY = e.changedTouches[0].screenY;
+            const diffX = detailTouchStartX - endX;
+            const diffY = detailTouchStartY - endY;
+
+            // 判断是否是水平滑动（X轴位移大于60px，且大于Y轴位移避免跟上下滚动冲突）
+            if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
+                if (diffX > 0) {
+                    // 向左滑：查看下一个生词
+                    const currentIndex = displayWords.indexOf(currentViewedWord);
+                    if (currentIndex >= 0 && currentIndex < displayWords.length - 1) {
+                        const nextWord = displayWords[currentIndex + 1];
+                        if (wordCache[nextWord]) {
+                            renderResult(wordCache[nextWord], false);
+                        }
+                    }
+                } else {
+                    // 向右滑：返回生词本
+                    backToHistory();
+                }
+            }
         });
 
         // ==== “换一批”按钮 ====
