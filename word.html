@@ -1073,6 +1073,8 @@
         searchInput.value = '';
         btnClear.style.display = 'none';
         resultContainer.innerHTML = '';
+        updateDisplayWords();
+        currentHistoryPage = 0;
         renderHistory();
     };
 
@@ -1086,8 +1088,26 @@
         searchInput.addEventListener('input', (e) => {
             const val = e.target.value;
             btnClear.style.display = val.length > 0 ? 'flex' : 'none';
-            if (val.trim() === '') {
-                resultContainer.innerHTML = '';
+            
+            // 只要开始输入，就退出单词详情模式
+            currentViewedWord = null;
+            resultContainer.innerHTML = '';
+
+            const keyword = val.trim().toLowerCase();
+            if (keyword === '') {
+                // 搜索框为空，恢复显示完整列表
+                updateDisplayWords();
+                currentHistoryPage = 0;
+                renderHistory();
+            } else {
+                // 动态过滤：同时匹配英文、中文翻译和个人备注
+                displayWords = historyWords.filter(w => {
+                    const cache = wordCache[w];
+                    const translation = cache && cache.translation ? cache.translation.toLowerCase() : '';
+                    const note = personalNotes[w] ? personalNotes[w].toLowerCase() : '';
+                    return w.includes(keyword) || translation.includes(keyword) || note.includes(keyword);
+                });
+                currentHistoryPage = 0;
                 renderHistory();
             }
         });
@@ -1096,6 +1116,8 @@
             searchInput.value = '';
             btnClear.style.display = 'none';
             resultContainer.innerHTML = '';
+            updateDisplayWords();
+            currentHistoryPage = 0;
             renderHistory();
             searchInput.focus();
         });
