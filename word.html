@@ -161,10 +161,22 @@
             padding: 20px;
             box-shadow: var(--shadow);
             margin-bottom: 20px;
-            animation: fadeIn 0.3s ease;
             position: relative;
+            transform-origin: center bottom;
         }
 
+        .fade-in { animation: fadeIn 0.3s ease forwards; }
+        .slide-in-right { animation: slideInRight 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+        .slide-in-left { animation: slideInLeft 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(80px) rotate(3deg); }
+            to { opacity: 1; transform: translateX(0) rotate(0); }
+        }
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-80px) rotate(-3deg); }
+            to { opacity: 1; transform: translateX(0) rotate(0); }
+        }
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
@@ -971,13 +983,17 @@
     }
 
     // ==== 结果渲染 ====
-    function renderResult(data, isFromCache) {
+    function renderResult(data, isFromCache, direction = 'fade') {
         const word = data.word;
         currentViewedWord = word.toLowerCase();
         let noteHtml = getNoteHtml(word);
 
+        let animClass = 'fade-in';
+        if (direction === 'right') animClass = 'slide-in-right';
+        if (direction === 'left') animClass = 'slide-in-left';
+
         resultContainer.innerHTML = `
-            <div class="result-card">
+            <div class="result-card ${animClass}">
                 <div class="word-header" style="margin-bottom: 20px;">
                     <div class="word-title" style="font-size: 24px; word-break: break-word;">${escapeHtml(word)}</div>
                 </div>
@@ -1161,6 +1177,13 @@
 
             // 如果确认为是横向滑动，则阻止浏览器的默认纵向滚动行为
             if (isDetailHorizontalSwipe) {
+                const card = resultContainer.querySelector('.result-card');
+                if (card) {
+                    const deltaX = currentX - detailTouchStartX;
+                    card.style.transition = 'none'; // 移动时关闭过渡，跟随手指
+                    // 核心物理引擎：带一点点旋转的平移
+                    card.style.transform = `translateX(${deltaX}px) rotate(${deltaX * 0.03}deg)`;
+                }
                 if (e.cancelable) {
                     e.preventDefault();
                 }
@@ -1178,6 +1201,8 @@
             const diffX = detailTouchStartX - endX;
             const diffY = detailTouchStartY - endY;
 
+            const card = resultContainer.querySelector('.result-card');
+
             // 判断是否是水平滑动（X轴位移大于60px，且大于Y轴位移避免跟上下滚动冲突）
             if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
                 const currentIndex = displayWords.indexOf(currentViewedWord);
@@ -1185,15 +1210,37 @@
                     // 向左滑：查看下一个生词
                     if (currentIndex >= 0 && currentIndex < displayWords.length - 1) {
                         const nextWord = displayWords[currentIndex + 1];
-                        if (wordCache[nextWord]) renderResult(wordCache[nextWord], false);
+                        if (wordCache[nextWord]) {
+                            if (card) {
+                                card.style.transition = 'all 0.2s ease-out';
+                                card.style.transform = `translateX(-100vw) rotate(-10deg)`;
+                                card.style.opacity = '0';
+                            }
+                            setTimeout(() => renderResult(wordCache[nextWord], false, 'right'), 150);
+                            return; // 切换了就不执行下面的弹回动画
+                        }
                     }
                 } else {
                     // 向右滑：查看上一个生词
                     if (currentIndex > 0) {
                         const prevWord = displayWords[currentIndex - 1];
-                        if (wordCache[prevWord]) renderResult(wordCache[prevWord], false);
+                        if (wordCache[prevWord]) {
+                            if (card) {
+                                card.style.transition = 'all 0.2s ease-out';
+                                card.style.transform = `translateX(100vw) rotate(10deg)`;
+                                card.style.opacity = '0';
+                            }
+                            setTimeout(() => renderResult(wordCache[prevWord], false, 'left'), 150);
+                            return; // 切换了就不执行下面的弹回动画
+                        }
                     }
                 }
+            }
+            
+            // 如果没有触发切换（距离不够，或已经是第一张/最后一张），卡片像弹簧一样弹回原位
+            if (card) {
+                card.style.transition = 'all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
+                card.style.transform = `translateX(0) rotate(0)`;
             }
         });
 
