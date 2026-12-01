@@ -861,14 +861,29 @@
         resultContainer.innerHTML = '<div class="status-msg">正在翻译... ⏳</div>';
 
         try {
-            const res = await fetch(TRANSLATE_API_URL + encodeURIComponent(word));
-            const data = await res.json();
-            
+            // 优先使用 MyMemory API (国内连通性更好)
             let translatedText = '';
-            if (data && data[0]) {
-                data[0].forEach(part => {
-                    if (part[0]) translatedText += part[0];
-                });
+            try {
+                const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-CN`;
+                const resMyMemory = await fetch(myMemoryUrl);
+                if (!resMyMemory.ok) throw new Error('MyMemory API Error');
+                const dataMyMemory = await resMyMemory.json();
+                if (dataMyMemory && dataMyMemory.responseData && dataMyMemory.responseData.translatedText) {
+                    translatedText = dataMyMemory.responseData.translatedText;
+                } else {
+                    throw new Error('MyMemory 返回空结果');
+                }
+            } catch (myMemoryErr) {
+                console.warn('MyMemory API 失败，尝试备用 Google 接口...', myMemoryErr);
+                // 备用接口：Google API
+                const resGoogle = await fetch(TRANSLATE_API_URL + encodeURIComponent(word));
+                if (!resGoogle.ok) throw new Error('Google 接口也失败了');
+                const dataGoogle = await resGoogle.json();
+                if (dataGoogle && dataGoogle[0]) {
+                    dataGoogle[0].forEach(part => {
+                        if (part[0]) translatedText += part[0];
+                    });
+                }
             }
 
             if (translatedText) {
