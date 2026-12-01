@@ -433,15 +433,15 @@
 <div class="app-container">
     <header>
         <div class="header-top">
-            <div class="header-title">极简词典</div>
+            <div class="header-title">极简翻译</div>
             <button class="btn-icon" id="btn-settings">⚙️</button>
         </div>
         <div class="search-box">
             <div class="search-input-wrap">
                 <span class="search-icon">🔍</span>
-                <input type="text" id="search-input" placeholder="输入英文单词..." autocomplete="off">
+                <input type="text" id="search-input" placeholder="输入英文单词或句子..." autocomplete="off">
             </div>
-            <button class="btn-search" id="btn-search">查词</button>
+            <button class="btn-search" id="btn-search">翻译</button>
         </div>
     </header>
 
@@ -473,7 +473,7 @@
             <div class="settings-section">
                 <div class="usage-row">
                     <div class="usage-header">
-                        <span>离线生词本</span>
+                        <span>离线生词/翻译本</span>
                         <span id="usage-text">0 / 1000 词</span>
                     </div>
                     <div class="usage-bar-bg">
@@ -494,8 +494,8 @@
             
             <div class="version-info">
                 <img id="version-icon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Icon">
-                <div>吾记词典 v1.0.0</div>
-                <div style="margin-top:4px; font-size:11px; color:#A0A0A5;">Designed for pure English reading</div>
+                <div>吾记翻译 v2.0.0</div>
+                <div style="margin-top:4px; font-size:11px; color:#A0A0A5;">Fast & Pure Translation</div>
             </div>
         </div>
     </div>
@@ -519,7 +519,7 @@
         favicon.rel = 'icon'; favicon.href = iconDataURL; document.head.appendChild(favicon);
 
         const manifest = {
-            name: "吾记词典", short_name: "词典", display: "standalone",
+            name: "吾记翻译", short_name: "翻译", display: "standalone",
             background_color: "#FFFFFF", theme_color: "#F2F2F7",
             icons: [{ src: iconDataURL, sizes: "512x512", type: "image/png" }]
         };
@@ -541,7 +541,7 @@
     });
     // ===============================
 
-    const API_URL = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
+    const TRANSLATE_API_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=';
     
     // 缓存配置
     const STORAGE_KEY = 'word_history_list'; // 存单词顺序的数组
@@ -642,31 +642,40 @@
         }
 
         // 2. 缓存没有，走网络请求
-        resultContainer.innerHTML = '<div class="status-msg">正在查询... ⏳</div>';
+        resultContainer.innerHTML = '<div class="status-msg">正在翻译... ⏳</div>';
 
         try {
-            const response = await fetch(API_URL + encodeURIComponent(word));
-            const data = await response.json();
-
-            if (!response.ok) {
-                resultContainer.innerHTML = `
-                    <div class="status-msg">
-                        <div style="font-size:40px; margin-bottom:10px;">😕</div>
-                        找不到单词 "<b>${word}</b>" 的解释<br>请检查拼写是否正确。
-                    </div>`;
-                setTimeout(renderHistory, 2000);
-                return;
+            const res = await fetch(TRANSLATE_API_URL + encodeURIComponent(word));
+            const data = await res.json();
+            
+            let translatedText = '';
+            if (data && data[0]) {
+                data[0].forEach(part => {
+                    if (part[0]) translatedText += part[0];
+                });
             }
 
-            // 查询成功，存入缓存
-            addWordToCache(targetWord, data[0]);
-            renderHistory(); 
-            historySection.style.display = 'none';
-            renderResult(data[0], false);
-            updateUsageUI(); // 更新用量
+            if (translatedText) {
+                const resultData = {
+                    word: word,
+                    translation: translatedText
+                };
+                
+                addWordToCache(targetWord, resultData);
+                renderHistory();
+                historySection.style.display = 'none';
+                renderResult(resultData, false);
+                updateUsageUI();
+            } else {
+                throw new Error("翻译结果为空");
+            }
 
         } catch (error) {
-            resultContainer.innerHTML = '<div class="status-msg">网络请求失败，请检查网络连接 📶</div>';
+            resultContainer.innerHTML = `
+                <div class="status-msg">
+                    <div style="font-size:40px; margin-bottom:10px;">📶</div>
+                    网络请求失败，请检查网络连接
+                </div>`;
             setTimeout(renderHistory, 2000);
         }
     }
@@ -674,23 +683,34 @@
     // ==== 结果渲染 ====
     function renderResult(data, isFromCache) {
         const word = data.word;
-        let phoneticStr = data.phonetic || '';
-        let audioUrl = '';
+        const cacheBadge = isFromCache ? `<div class="cache-badge">⚡️ 本地缓存</div>` : '';
         
-        for (let p of data.phonetics || []) {
-            if (p.text && !phoneticStr) phoneticStr = p.text;
-            if (p.audio && !audioUrl) audioUrl = p.audio;
-        }
+        let noteHtml = getNoteHtml(word);
 
-        const audioBtnHtml = audioUrl 
-            ? `<button class="btn-audio" onclick="playAudio('${audioUrl}')">🔊</button>` 
-            : '';
+        resultContainer.innerHTML = `
+            <div class="result-card">
+                ${cacheBadge}
+                <div class="word-header" style="margin-bottom: 20px;">
+                    <div class="word-title" style="font-size: 24px; word-break: break-word;">${escapeHtml(word)}</div>
+                </div>
+                ${noteHtml}
+                <div style="background: #E5F1FF; color: #007AFF; padding: 16px; border-radius: 12px; font-size: 18px; line-height: 1.6; font-weight: 500;">
+                    <div style="font-size: 12px; font-weight:bold; margin-bottom: 8px; opacity: 0.8;">中文翻译</div>
+                    ${escapeHtml(data.translation)}
+                </div>
+            </div>
+            
+            <div style="text-align:center; margin-top: 20px;">
+                <button class="history-pill" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none;">← 返回生词本</button>
+            </div>
+        `;
+    }
 
-        // 构建个人备注块
-        let noteHtml = '';
+    // 提取备注HTML生成逻辑以便复用
+    function getNoteHtml(word) {
         const userNote = personalNotes[word.toLowerCase()];
         if (userNote) {
-            noteHtml = `
+            return `
                 <div class="note-container" id="note-display-${word}" onclick="editNote('${word}')" style="cursor:pointer;">
                     <div class="note-header">💡 个人备注 <span style="font-weight:normal;font-size:10px;color:#C0A00080;">点击修改</span></div>
                     <div class="note-text">${escapeHtml(userNote)}</div>
@@ -704,7 +724,7 @@
                 </div>
             `;
         } else {
-            noteHtml = `
+            return `
                 <button class="btn-add-note" id="btn-add-note-${word}" onclick="editNote('${word}')">+ 添加个人备注、语境或助记</button>
                 <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
                     <textarea id="note-input-${word}" placeholder="写下你的助记、语境或随想..."></textarea>
@@ -715,46 +735,6 @@
                 </div>
             `;
         }
-
-        let meaningsHtml = '';
-        data.meanings.forEach(meaning => {
-            const pos = meaning.partOfSpeech;
-            const defs = meaning.definitions.slice(0, 3);
-            
-            let defsHtml = defs.map(def => `
-                <div class="definition-item">
-                    <div class="definition-text">${def.definition}</div>
-                    ${def.example ? `<div class="definition-example">"${def.example}"</div>` : ''}
-                </div>
-            `).join('');
-
-            meaningsHtml += `
-                <div class="meaning-section">
-                    <div class="part-of-speech">${pos}</div>
-                    ${defsHtml}
-                </div>
-            `;
-        });
-
-        // 如果是从缓存读取的，右上角显示一个小徽章提示
-        const cacheBadge = isFromCache ? `<div class="cache-badge">⚡️ 本地缓存</div>` : '';
-
-        resultContainer.innerHTML = `
-            <div class="result-card">
-                ${cacheBadge}
-                <div class="word-header">
-                    <div class="word-title">${word}</div>
-                    ${audioBtnHtml}
-                </div>
-                ${phoneticStr ? `<div class="word-phonetic">${phoneticStr}</div>` : ''}
-                ${noteHtml}
-                ${meaningsHtml}
-            </div>
-            
-            <div style="text-align:center; margin-top: 20px;">
-                <button class="history-pill" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none;">← 返回生词本</button>
-            </div>
-        `;
     }
 
     // ==== 个人备注交互 ====
