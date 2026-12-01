@@ -375,6 +375,11 @@
         .sheet-item { width: 100%; padding: 16px; background: var(--bg-card); border: none; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--text-main); cursor: pointer; text-align: left; }
         .sheet-item:last-child { border-bottom: none; }
         
+        .sync-input {
+            width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+            font-size: 14px; background: var(--bg-body); outline: none; color: var(--text-main);
+        }
+        
         /* 用量信息进度条 */
         .usage-row {
             padding: 16px;
@@ -501,6 +506,20 @@
                 </div>
             </div>
 
+            <div class="settings-title">GitHub Gist 云同步</div>
+            <div class="settings-section" style="padding: 16px;">
+                <input type="password" id="gh-token" class="sync-input" placeholder="GitHub Token (需勾选 gist 权限)">
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <input type="text" id="gh-gist-id" class="sync-input" placeholder="Gist ID (留空可自动创建)" style="flex:1;">
+                    <button id="btn-create-gist" class="btn-note-action btn-note-save" style="white-space:nowrap;">建新 Gist</button>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:16px;">
+                    <button id="btn-sync-up" class="sheet-item" style="text-align:center; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg-body);">↑ 上传到云端</button>
+                    <button id="btn-sync-down" class="sheet-item" style="text-align:center; padding:10px; border-radius:8px; border:1px solid var(--border); color:var(--primary); background:var(--bg-body);">↓ 从云端拉取</button>
+                </div>
+                <div id="sync-status" style="font-size: 12px; color: var(--text-second); margin-top: 10px; text-align: center;">配置完成后点击上传或拉取</div>
+            </div>
+
             <div class="settings-title">数据备份与迁移</div>
             <div class="settings-section">
                 <button class="sheet-item" id="btn-export">导出数据 (JSON)</button>
@@ -601,6 +620,7 @@
         updateSettingsUI();
         updateUsageUI();
         setupEvents();
+        setupGistSync();
     }
 
     // ==== 数据管理 ====
@@ -1062,6 +1082,123 @@
                 e.target.value = ''; 
             };
             reader.readAsText(file);
+        });
+    }
+
+    // ==== GitHub Gist 同步逻辑 ====
+    function setupGistSync() {
+        const tokenInput = document.getElementById('gh-token');
+        const gistIdInput = document.getElementById('gh-gist-id');
+        const statusEl = document.getElementById('sync-status');
+        
+        // 载入保存的配置
+        tokenInput.value = localStorage.getItem('word_gh_token') || '';
+        gistIdInput.value = localStorage.getItem('word_gh_gist_id') || '';
+
+        // 监听输入以保存
+        tokenInput.addEventListener('input', () => localStorage.setItem('word_gh_token', tokenInput.value.trim()));
+        gistIdInput.addEventListener('input', () => localStorage.setItem('word_gh_gist_id', gistIdInput.value.trim()));
+
+        const getHeaders = () => ({
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + tokenInput.value.trim(),
+            'X-GitHub-Api-Version': '2022-11-28'
+        });
+
+        const getSyncData = () => JSON.stringify({ historyWords, wordCache, personalNotes }, null, 2);
+
+        document.getElementById('btn-create-gist').addEventListener('click', async () => {
+            if (!tokenInput.value.trim()) return alert('请先填写 GitHub Token');
+            statusEl.textContent = '正在创建 Gist...';
+            try {
+                const res = await fetch('https://api.github.com/gists', {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        description: '极简翻译云端备份 (吾记翻译)',
+                        public: false,
+                        files: { 'dictionary_backup.json': { content: getSyncData() } }
+                    })
+                });
+                if (!res.ok) throw new Error('创建失败，请检查 Token 权限');
+                const data = await res.json();
+                gistIdInput.value = data.id;
+                localStorage.setItem('word_gh_gist_id', data.id);
+                statusEl.textContent = '✅ 创建成功！Gist ID 已自动填入';
+                statusEl.style.color = '#34C759';
+            } catch (err) {
+                statusEl.textContent = '❌ ' + err.message;
+                statusEl.style.color = 'var(--danger)';
+            }
+        });
+
+        document.getElementById('btn-sync-up').addEventListener('click', async () => {
+            const token = tokenInput.value.trim();
+            const gistId = gistIdInput.value.trim();
+            if (!token || !gistId) return alert('请填写 Token 和 Gist ID');
+            
+            document.getElementById('btn-sync-up').textContent = '上传中...';
+            statusEl.textContent = '正在上传数据到 GitHub...';
+            statusEl.style.color = 'var(--text-second)';
+
+            try {
+                const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+                    method: 'PATCH',
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        files: { 'dictionary_backup.json': { content: getSyncData() } }
+                    })
+                });
+                if (!res.ok) throw new Error('上传失败，请检查 Token 或 Gist ID');
+                statusEl.textContent = '✅ 上传成功！' + new Date().toLocaleTimeString();
+                statusEl.style.color = '#34C759';
+            } catch (err) {
+                statusEl.textContent = '❌ ' + err.message;
+                statusEl.style.color = 'var(--danger)';
+            }
+            document.getElementById('btn-sync-up').textContent = '↑ 上传到云端';
+        });
+
+        document.getElementById('btn-sync-down').addEventListener('click', async () => {
+            const token = tokenInput.value.trim();
+            const gistId = gistIdInput.value.trim();
+            if (!token || !gistId) return alert('请填写 Token 和 Gist ID');
+            
+            if(!confirm('拉取云端数据将会覆盖当前设备上的所有生词和备注，确定拉取吗？')) return;
+
+            document.getElementById('btn-sync-down').textContent = '拉取中...';
+            statusEl.textContent = '正在从 GitHub 获取数据...';
+            statusEl.style.color = 'var(--text-second)';
+
+            try {
+                const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+                    method: 'GET',
+                    headers: getHeaders()
+                });
+                if (!res.ok) throw new Error('拉取失败，请检查 Token 或 Gist ID');
+                const gistData = await res.json();
+                
+                const file = gistData.files && gistData.files['dictionary_backup.json'];
+                if (!file || !file.content) throw new Error('在 Gist 中未找到词典备份文件');
+
+                const data = JSON.parse(file.content);
+                historyWords = data.historyWords || [];
+                wordCache = data.wordCache || {};
+                personalNotes = data.personalNotes || {};
+                
+                saveHistory();
+                updateDisplayWords();
+                currentHistoryPage = 0;
+                renderHistory();
+                updateUsageUI();
+
+                statusEl.textContent = '✅ 拉取成功！数据已更新';
+                statusEl.style.color = '#34C759';
+            } catch (err) {
+                statusEl.textContent = '❌ ' + err.message;
+                statusEl.style.color = 'var(--danger)';
+            }
+            document.getElementById('btn-sync-down').textContent = '↓ 从云端拉取';
         });
     }
 
