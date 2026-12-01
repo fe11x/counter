@@ -722,13 +722,12 @@
                 translationText = cacheData.translation;
             }
             
-            const safeWord = w.replace(/'/g, "\\'");
             const safeHtmlWord = escapeHtml(w);
 
             return `
-                <div class="swipe-wrapper" data-word="${safeHtmlWord}" data-raw-word="${safeWord}">
+                <div class="swipe-wrapper" data-raw-word="${safeHtmlWord}">
                     <div class="swipe-actions">
-                        <button class="action-delete" onclick="deleteHistoryWord('${safeWord}')">删除</button>
+                        <button class="action-delete" data-word="${safeHtmlWord}">删除</button>
                     </div>
                     <div class="history-card ${hasNote ? 'has-note' : ''}">
                         <div class="history-card-word">${safeHtmlWord}</div>
@@ -799,12 +798,23 @@
 
         items.forEach(item => {
             const content = item.querySelector('.history-card');
+            const deleteBtn = item.querySelector('.action-delete');
+            
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const rawWord = deleteBtn.getAttribute('data-word');
+                // 因为 rawWord 此时是经过 escapeHtml 的，需要用浏览器自带特性反解回真实单词
+                const txt = document.createElement('textarea');
+                txt.innerHTML = rawWord;
+                deleteHistoryWord(txt.value);
+            });
+
             let startX = 0, currentX = 0;
             let isSwiping = false;
             let hasMoved = false; // 用于区分是滑动还是点击
 
             item.addEventListener('pointerdown', (e) => {
-                if (e.target.classList.contains('action-delete')) return;
+                if (e.target.closest('.action-delete')) return;
                 
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
 
@@ -856,8 +866,12 @@
                             activeSwipeId = null;
                         } else if (!activeSwipeId) {
                             // 正常的点击进入详情页
-                            const rawWord = item.getAttribute('data-raw-word');
-                            if (rawWord) searchWord(rawWord);
+                            const safeHtmlWord = item.getAttribute('data-raw-word');
+                            if (safeHtmlWord) {
+                                const txt = document.createElement('textarea');
+                                txt.innerHTML = safeHtmlWord;
+                                searchWord(txt.value);
+                            }
                         }
                     } else {
                         if(activeSwipeId === item) activeSwipeId = null;
@@ -983,28 +997,30 @@
     // 提取备注HTML生成逻辑以便复用
     function getNoteHtml(word) {
         const userNote = personalNotes[word.toLowerCase()];
+        const safeJsWord = String(word).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        
         if (userNote) {
             return `
-                <div class="note-container" id="note-display-${word}" onclick="editNote('${word.replace(/'/g, "\\'")}')" style="cursor:pointer;">
+                <div class="note-container" id="note-display-${word}" onclick="editNote('${safeJsWord}')" style="cursor:pointer;">
                     <div class="note-header">💡 个人备注 <span style="font-weight:normal;font-size:10px;color:#C0A00080;">点击修改</span></div>
                     <div class="note-text">${escapeHtml(userNote)}</div>
                 </div>
                 <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
                     <textarea id="note-input-${word}">${escapeHtml(userNote)}</textarea>
                     <div class="note-actions">
-                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word.replace(/'/g, "\\'")}')">取消</button>
-                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word.replace(/'/g, "\\'")}')">保存</button>
+                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${safeJsWord}')">取消</button>
+                        <button class="btn-note-action btn-note-save" onclick="saveNote('${safeJsWord}')">保存</button>
                     </div>
                 </div>
             `;
         } else {
             return `
-                <button class="btn-add-note" id="btn-add-note-${word}" onclick="editNote('${word.replace(/'/g, "\\'")}')">+ 添加个人备注、语境或助记</button>
+                <button class="btn-add-note" id="btn-add-note-${word}" onclick="editNote('${safeJsWord}')">+ 添加个人备注、语境或助记</button>
                 <div class="note-edit-area" id="note-edit-${word}" style="display:none;">
                     <textarea id="note-input-${word}" placeholder="写下你的助记、语境或随想..."></textarea>
                     <div class="note-actions">
-                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${word.replace(/'/g, "\\'")}')">取消</button>
-                        <button class="btn-note-action btn-note-save" onclick="saveNote('${word.replace(/'/g, "\\'")}')">保存</button>
+                        <button class="btn-note-action btn-note-cancel" onclick="cancelEditNote('${safeJsWord}')">取消</button>
+                        <button class="btn-note-action btn-note-save" onclick="saveNote('${safeJsWord}')">保存</button>
                     </div>
                 </div>
             `;
@@ -1369,7 +1385,14 @@
         }
     }
 
-    function escapeHtml(str) { return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+    function escapeHtml(str) { 
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;"); 
+    }
 
     init();
 </script>
