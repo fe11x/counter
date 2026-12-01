@@ -989,7 +989,7 @@
             </div>
             
             <div style="text-align:center; margin-top: 20px;">
-                <button class="history-card" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none; font-size: 16px; padding: 10px;">← 返回生词本</button>
+                <button class="history-card" onclick="backToHistory()" style="background:transparent; border:none; color:var(--primary); box-shadow:none; font-size: 16px; padding: 10px; width: 100%;">回到生词本列表</button>
             </div>
         `;
     }
@@ -1180,18 +1180,19 @@
 
             // 判断是否是水平滑动（X轴位移大于60px，且大于Y轴位移避免跟上下滚动冲突）
             if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
+                const currentIndex = displayWords.indexOf(currentViewedWord);
                 if (diffX > 0) {
                     // 向左滑：查看下一个生词
-                    const currentIndex = displayWords.indexOf(currentViewedWord);
                     if (currentIndex >= 0 && currentIndex < displayWords.length - 1) {
                         const nextWord = displayWords[currentIndex + 1];
-                        if (wordCache[nextWord]) {
-                            renderResult(wordCache[nextWord], false);
-                        }
+                        if (wordCache[nextWord]) renderResult(wordCache[nextWord], false);
                     }
                 } else {
-                    // 向右滑：返回生词本
-                    backToHistory();
+                    // 向右滑：查看上一个生词
+                    if (currentIndex > 0) {
+                        const prevWord = displayWords[currentIndex - 1];
+                        if (wordCache[prevWord]) renderResult(wordCache[prevWord], false);
+                    }
                 }
             }
         });
