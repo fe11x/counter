@@ -529,13 +529,13 @@
                 <div class="usage-row">
                     <div class="usage-header">
                         <span>离线生词/翻译本</span>
-                        <span id="usage-text">0 / 1000 词</span>
+                        <span id="usage-text">0 / 2000 词</span>
                     </div>
                     <div class="usage-bar-bg">
                         <div class="usage-bar-fill" id="usage-bar" style="width: 0%;"></div>
                     </div>
                     <div class="usage-desc">
-                        生词和离线释义最高保留 1000 个。<br>个人备注将永久保存，不受此限制。
+                        生词和离线释义最高保留 2000 个。<br>个人备注将永久保存，不受此限制。
                     </div>
                 </div>
             </div>
@@ -624,7 +624,7 @@
     const STORAGE_KEY = 'word_history_list'; 
     const CACHE_KEY = 'word_data_cache';     
     const NOTES_KEY = 'word_personal_notes'; 
-    const MAX_HISTORY = 1000;                
+    const MAX_HISTORY = 2000;                
 
     let historyWords = [];
     let wordCache = {};
