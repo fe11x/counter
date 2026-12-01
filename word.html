@@ -477,6 +477,7 @@
                 <div class="settings-row">
                     <span style="font-size:15px; color:var(--text-main);">每页数量</span>
                     <div class="toggle-wrap">
+                        <button class="toggle-btn" id="size-5" onclick="setPageSize(5)">5</button>
                         <button class="toggle-btn" id="size-10" onclick="setPageSize(10)">10</button>
                         <button class="toggle-btn" id="size-20" onclick="setPageSize(20)">20</button>
                         <button class="toggle-btn" id="size-50" onclick="setPageSize(50)">50</button>
@@ -522,10 +523,20 @@
         const canvas = document.createElement('canvas');
         canvas.width = 512; canvas.height = 512;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 512, 512);
-        ctx.fillStyle = '#007AFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = 'bold 320px -apple-system, sans-serif';
-        ctx.fillText('译', 256, 276);
+        
+        // 渐变橘黄色背景
+        const gradient = ctx.createLinearGradient(0, 0, 512, 512);
+        gradient.addColorStop(0, '#FFCC00'); // 偏黄
+        gradient.addColorStop(1, '#FF9500'); // 偏橘
+        ctx.fillStyle = gradient; 
+        ctx.fillRect(0, 0, 512, 512);
+        
+        // 前景 A
+        ctx.fillStyle = '#FFFFFF'; 
+        ctx.textAlign = 'center'; 
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 360px -apple-system, sans-serif';
+        ctx.fillText('A', 256, 276);
         
         const iconDataURL = canvas.toDataURL('image/png');
         const appleIcon = document.createElement('link');
@@ -736,6 +747,7 @@
     function updateSettingsUI() {
         document.getElementById('sort-time').classList.toggle('active', sortOrder === 'time');
         document.getElementById('sort-random').classList.toggle('active', sortOrder === 'random');
+        document.getElementById('size-5').classList.toggle('active', pageSize === 5);
         document.getElementById('size-10').classList.toggle('active', pageSize === 10);
         document.getElementById('size-20').classList.toggle('active', pageSize === 20);
         document.getElementById('size-50').classList.toggle('active', pageSize === 50);
