@@ -219,6 +219,7 @@
             cursor: pointer;
         }
         .action-move { background: var(--warning); }
+        .action-edit { background: #007AFF; }
         .action-delete { background: var(--danger); }
 
         /* 滑动的卡片主体 */
@@ -392,7 +393,7 @@
     <div class="modal-inner">
         <div class="modal-header">
             <button class="btn-cancel" id="btn-cancel-write">取消</button>
-            <div style="font-size: 15px; font-weight: 600;">新记录</div>
+            <div id="write-modal-title" style="font-size: 15px; font-weight: 600;">新记录</div>
             <label for="image-input" class="btn-icon" style="cursor: pointer; position: absolute; right: 80px;">📷</label>
             <input type="file" id="image-input" accept="image/*" multiple style="display:none">
             <button class="btn-save" id="btn-save">保存</button>
@@ -540,6 +541,8 @@
     let currentSearchKeyword = '';
     let selectedWriteCat = '';
     let targetMoveDiaryId = null; // 用于移动分类时记录ID
+    let editingDiaryId = null; // 用于编辑日记时记录ID
+    let deletedDirtyWeeks = JSON.parse(localStorage.getItem('wuji_deleted_weeks') || '[]');
 
     // 分页状态
     let currentPage = 1;
@@ -692,6 +695,7 @@
                 return `
                 <div class="swipe-wrapper" data-id="${diary.id}">
                     <div class="swipe-actions">
+                        <button class="action-btn action-edit" onclick="editDiary(${diary.id})">改</button>
                         <button class="action-btn action-move" onclick="openMoveModal(${diary.id})">移</button>
                         <button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>
                     </div>
@@ -760,7 +764,7 @@
                 if (!isSwiping) return;
                 const deltaX = e.touches[0].clientX - startX;
                 if (deltaX < 0) {
-                    currentX = Math.max(deltaX, -140); // 按钮总宽度 140px
+                    currentX = Math.max(deltaX, -210); // 按钮总宽度 210px
                     content.style.transform = `translateX(${currentX}px)`;
                 }
             }, {passive: true});
@@ -769,7 +773,7 @@
                 isSwiping = false;
                 content.classList.remove('swiping');
                 if (currentX < SWIPE_THRESHOLD) {
-                    content.style.transform = `translateX(-140px)`;
+                    content.style.transform = `translateX(-210px)`;
                     activeSwipeId = item;
                 } else {
                     content.style.transform = `translateX(0px)`;
@@ -813,9 +817,37 @@
 
     window.deleteDiary = async function(id) {
         if(confirm('删除后不可恢复，确定吗？')) {
+            const d = diaries.find(d => d.id === id);
+            if (d) {
+                const weekId = getWeekId(d.timestamp);
+                if (!deletedDirtyWeeks.includes(weekId)) {
+                    deletedDirtyWeeks.push(weekId);
+                    localStorage.setItem('wuji_deleted_weeks', JSON.stringify(deletedDirtyWeeks));
+                }
+            }
             diaries = diaries.filter(d => d.id !== id);
             await saveDiaries();
             resetPaginationAndRender();
+        }
+    };
+
+    window.editDiary = function(id) {
+        const diary = diaries.find(d => d.id === id);
+        if (!diary) return;
+        editingDiaryId = id;
+        document.getElementById('write-modal-title').textContent = '编辑记录';
+        document.getElementById('diary-input').value = diary.content;
+        selectedWriteCat = diary.category;
+        currentWriteImages = diary.images ? [...diary.images] : [];
+        renderWriteCategories();
+        renderWriteImages();
+        document.getElementById('write-view').classList.add('show');
+        
+        // Hide swipe actions immediately
+        if (activeSwipeId) {
+            const activeContent = activeSwipeId.querySelector('.swipe-content');
+            if (activeContent) activeContent.style.transform = `translateX(0px)`;
+            activeSwipeId = null;
         }
     };
 
@@ -838,6 +870,7 @@
             const d = diaries.find(d => d.id === targetMoveDiaryId);
             if(d) {
                 d.category = newCategoryName;
+                d.dirty = true;
                 await saveDiaries();
                 resetPaginationAndRender();
             }
@@ -849,7 +882,7 @@
     });
 
     async function addDiary(content, category) {
-        diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now(), images: currentWriteImages.slice() });
+        diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now(), images: currentWriteImages.slice(), dirty: true });
         await saveDiaries();
         currentWriteImages = [];
         renderWriteImages();
@@ -887,20 +920,38 @@
 
     function setupEventListeners() {
         document.getElementById('btn-fab').addEventListener('click', () => {
+            editingDiaryId = null;
+            document.getElementById('write-modal-title').textContent = '新记录';
             document.getElementById('diary-input').value = '';
             currentWriteImages = [];
+            renderWriteCategories();
             renderWriteImages();
             document.getElementById('write-view').classList.add('show');
             setTimeout(() => document.getElementById('diary-input').focus(), 300);
         });
         document.getElementById('btn-cancel-write').addEventListener('click', () => {
             if (document.getElementById('diary-input').value.trim() && !confirm('内容未保存，放弃吗？')) return;
+            editingDiaryId = null;
             document.getElementById('write-view').classList.remove('show');
         });
-        document.getElementById('btn-save').addEventListener('click', () => {
+        document.getElementById('btn-save').addEventListener('click', async () => {
             const val = document.getElementById('diary-input').value.trim();
             if (!val) return alert('记录点什么吧');
-            addDiary(val, selectedWriteCat);
+            
+            if (editingDiaryId) {
+                const diary = diaries.find(d => d.id === editingDiaryId);
+                if (diary) {
+                    diary.content = val;
+                    diary.category = selectedWriteCat;
+                    diary.images = currentWriteImages.slice();
+                    diary.dirty = true;
+                    await saveDiaries();
+                    resetPaginationAndRender();
+                }
+            } else {
+                addDiary(val, selectedWriteCat);
+            }
+            editingDiaryId = null;
             document.getElementById('write-view').classList.remove('show');
             if(currentFilterCat !== '全部' && currentFilterCat !== selectedWriteCat) setFilter('全部');
         });
@@ -932,7 +983,11 @@
                 try {
                     const data = JSON.parse(event.target.result);
                     if (data.diaries && confirm('导入将覆盖当前数据，继续吗？')) {
-                        diaries = data.diaries; if (data.categories) categories = data.categories;
+                        diaries = data.diaries; 
+                        diaries.forEach(d => { d.dirty = true; }); // mark all as dirty to force sync
+                        if (data.categories) categories = data.categories;
+                        deletedDirtyWeeks = [];
+                        localStorage.removeItem('wuji_deleted_weeks');
                         await saveDiaries(); await saveCategories(); renderAll(); alert('导入成功！');
                     }
                 } catch (err) { alert('解析失败'); }
@@ -994,8 +1049,13 @@
 
             try {
                 const weekGroups = {};
+                const dirtyWeeksFromDiaries = new Set();
+
                 const diaryIndex = diaries.map(d => {
                     const weekId = getWeekId(d.timestamp);
+                    if (d.dirty) {
+                        dirtyWeeksFromDiaries.add(weekId);
+                    }
                     if (!weekGroups[weekId]) weekGroups[weekId] = [];
                     weekGroups[weekId].push(d);
                     
@@ -1008,15 +1068,17 @@
                     };
                 });
                 
+                const allDirtyWeeks = new Set([...dirtyWeeksFromDiaries, ...deletedDirtyWeeks]);
+
                 const files = {
                     'wuji_backup_index.json': {
                         content: JSON.stringify({ categories, diaries: diaryIndex }, null, 2)
                     }
                 };
                 
-                Object.keys(weekGroups).forEach(weekId => {
+                allDirtyWeeks.forEach(weekId => {
                     files[`diary_data_${weekId}.json`] = {
-                        content: JSON.stringify(weekGroups[weekId], null, 2)
+                        content: weekGroups[weekId] ? JSON.stringify(weekGroups[weekId], null, 2) : "[]"
                     };
                 });
 
@@ -1026,6 +1088,12 @@
                     body: JSON.stringify({ files })
                 });
                 if (!res.ok) throw new Error('上传失败，请检查 Token 或 Gist ID');
+                
+                diaries.forEach(d => { delete d.dirty; });
+                await saveDiaries();
+                deletedDirtyWeeks = [];
+                localStorage.removeItem('wuji_deleted_weeks');
+
                 statusEl.textContent = '✅ 上传成功！' + new Date().toLocaleTimeString();
                 statusEl.style.color = 'var(--primary)';
             } catch (err) {
@@ -1078,6 +1146,9 @@
                     categories = data.categories;
                 }
                 
+                deletedDirtyWeeks = [];
+                localStorage.removeItem('wuji_deleted_weeks');
+
                 await saveDiaries();
                 await saveCategories();
                 renderAll();
