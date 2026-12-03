@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="吾记">
     <title>吾记</title>
+    <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
     <style>
         :root {
             --primary: #34C759;
@@ -371,12 +372,15 @@
         <div class="modal-header">
             <button class="btn-cancel" id="btn-cancel-write">取消</button>
             <div style="font-size: 15px; font-weight: 600;">新记录</div>
+            <label for="image-input" class="btn-icon" style="cursor: pointer; position: absolute; right: 80px;">📷</label>
+            <input type="file" id="image-input" accept="image/*" multiple style="display:none">
             <button class="btn-save" id="btn-save">保存</button>
         </div>
         <div class="write-category-wrap filter-scroll" id="write-category-container"></div>
         <div class="editor-container">
             <textarea id="diary-input" placeholder="今天发生了什么事..."></textarea>
         </div>
+        <div id="write-images-container" style="padding: 0 20px 16px; display: flex; gap: 10px; overflow-x: auto; background: var(--bg-card);"></div>
     </div>
 </div>
 
@@ -524,24 +528,39 @@
     const timelineContainer = document.getElementById('timeline-container');
     const loadMoreHint = document.getElementById('load-more');
 
-    function init() {
-        loadData();
+    async function init() {
+        await loadData();
         if (!selectedWriteCat && categories.length > 0) selectedWriteCat = categories[0].name;
         renderAll();
         setupEventListeners();
         setupGistSync();
     }
 
-    function loadData() {
-        const storedCats = localStorage.getItem(CAT_STORAGE_KEY);
-        if (storedCats) { try { categories = JSON.parse(storedCats); } catch (e) {} }
-        if (categories.length === 0) { categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)); saveCategories(); }
-        const storedDiaries = localStorage.getItem(STORAGE_KEY);
-        if (storedDiaries) { try { diaries = JSON.parse(storedDiaries); } catch (e) {} }
+    async function loadData() {
+        const oldDiaries = localStorage.getItem(STORAGE_KEY);
+        const oldCats = localStorage.getItem(CAT_STORAGE_KEY);
+        if (oldDiaries || oldCats) {
+            if (oldDiaries) {
+                try { diaries = JSON.parse(oldDiaries); } catch(e) {}
+                await localforage.setItem(STORAGE_KEY, diaries);
+                localStorage.removeItem(STORAGE_KEY);
+            }
+            if (oldCats) {
+                try { categories = JSON.parse(oldCats); } catch(e) {}
+                await localforage.setItem(CAT_STORAGE_KEY, categories);
+                localStorage.removeItem(CAT_STORAGE_KEY);
+            }
+        } else {
+            const storedCats = await localforage.getItem(CAT_STORAGE_KEY);
+            if (storedCats) { categories = storedCats; }
+            else { categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)); await saveCategories(); }
+            const storedDiaries = await localforage.getItem(STORAGE_KEY);
+            if (storedDiaries) { diaries = storedDiaries; }
+        }
     }
 
-    function saveDiaries() { localStorage.setItem(STORAGE_KEY, JSON.stringify(diaries)); }
-    function saveCategories() { localStorage.setItem(CAT_STORAGE_KEY, JSON.stringify(categories)); }
+    async function saveDiaries() { await localforage.setItem(STORAGE_KEY, diaries); }
+    async function saveCategories() { await localforage.setItem(CAT_STORAGE_KEY, categories); }
     function getCatColor(name) { const cat = categories.find(c => c.name === name); return cat ? cat.color : '#8E8E93'; }
 
     function renderAll() {
@@ -636,6 +655,14 @@
             const itemsHtml = group.items.map(diary => {
                 const color = getCatColor(diary.category);
                 const time = formatTime(diary.timestamp);
+                
+                const imagesHtml = (diary.images && diary.images.length > 0) ? `
+                <div style="display:flex; gap:8px; margin-top:8px; overflow-x:auto;">
+                    ${diary.images.map(img => `<img src="${img}" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px;">`).join('')}
+                </div>` : (diary.has_images && (!diary.images || diary.images.length === 0) ? `
+                <div style="margin-top:8px; padding: 10px; background: var(--bg-body); border-radius: 8px; text-align: center; color: var(--primary); cursor: pointer; font-size: 14px;" onclick="loadDiaryImages(${diary.id}, '${getWeekId(diary.timestamp)}')">图片未下载，点击加载</div>
+                ` : '');
+
                 return `
                 <div class="swipe-wrapper" data-id="${diary.id}">
                     <div class="swipe-actions">
@@ -649,7 +676,7 @@
                             </div>
                             <div class="card-time">${time}</div>
                         </div>
-                        <div class="card-content">${escapeHtml(diary.content)}</div>
+                        <div class="card-content">${escapeHtml(diary.content)}${imagesHtml}</div>
                     </div>
                 </div>`;
             }).join('');
@@ -758,10 +785,10 @@
     }
     function setWriteCategory(cat) { selectedWriteCat = cat; renderWriteCategories(); }
 
-    window.deleteDiary = function(id) {
+    window.deleteDiary = async function(id) {
         if(confirm('删除后不可恢复，确定吗？')) {
             diaries = diaries.filter(d => d.id !== id);
-            saveDiaries();
+            await saveDiaries();
             resetPaginationAndRender();
         }
     };
@@ -780,12 +807,12 @@
         document.getElementById('move-overlay').classList.add('show');
     };
 
-    window.executeMove = function(newCategoryName) {
+    window.executeMove = async function(newCategoryName) {
         if(targetMoveDiaryId) {
             const d = diaries.find(d => d.id === targetMoveDiaryId);
             if(d) {
                 d.category = newCategoryName;
-                saveDiaries();
+                await saveDiaries();
                 resetPaginationAndRender();
             }
         }
@@ -795,9 +822,11 @@
         document.getElementById('move-overlay').classList.remove('show');
     });
 
-    function addDiary(content, category) {
-        diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now() });
-        saveDiaries();
+    async function addDiary(content, category) {
+        diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now(), images: currentWriteImages.slice() });
+        await saveDiaries();
+        currentWriteImages = [];
+        renderWriteImages();
         resetPaginationAndRender(); 
     }
 
@@ -810,8 +839,8 @@
             </div>
         `).join('');
     }
-    window.updateCatColor = function(index, newColor) { categories[index].color = newColor; saveCategories(); renderAll(); };
-    window.updateCatName = function(index, newName) {
+    window.updateCatColor = async function(index, newColor) { categories[index].color = newColor; await saveCategories(); renderAll(); };
+    window.updateCatName = async function(index, newName) {
         newName = newName.trim();
         if (!newName) return renderSettingsCategories();
         const oldName = categories[index].name;
@@ -819,20 +848,22 @@
         if (categories.find((c, i) => i !== index && c.name === newName)) { alert('分类名已存在'); return renderSettingsCategories(); }
         categories[index].name = newName;
         diaries.forEach(d => { if (d.category === oldName) d.category = newName; });
-        saveCategories(); saveDiaries(); renderAll();
+        await saveCategories(); await saveDiaries(); renderAll();
     };
-    window.deleteCategory = function(index) {
+    window.deleteCategory = async function(index) {
         const catName = categories[index].name;
         const count = diaries.filter(d => d.category === catName).length;
         if(count > 0 && !confirm(`有 ${count} 篇日记使用了 [${catName}]。\n确认删除吗？`)) return;
         categories.splice(index, 1);
         if(currentFilterCat === catName) currentFilterCat = '全部';
-        saveCategories(); renderAll();
+        await saveCategories(); renderAll();
     };
 
     function setupEventListeners() {
         document.getElementById('btn-fab').addEventListener('click', () => {
             document.getElementById('diary-input').value = '';
+            currentWriteImages = [];
+            renderWriteImages();
             document.getElementById('write-view').classList.add('show');
             setTimeout(() => document.getElementById('diary-input').focus(), 300);
         });
@@ -853,13 +884,13 @@
             currentSearchKeyword = e.target.value.trim();
             resetPaginationAndRender();
         });
-        document.getElementById('btn-add-cat').addEventListener('click', () => {
+        document.getElementById('btn-add-cat').addEventListener('click', async () => {
             const name = document.getElementById('new-cat-name').value.trim();
             const color = document.getElementById('new-cat-color').value;
             if (!name) return alert('请输入分类名称');
             if (categories.find(c => c.name === name)) return alert('分类已存在');
             categories.push({ name, color });
-            saveCategories(); document.getElementById('new-cat-name').value = ''; renderAll();
+            await saveCategories(); document.getElementById('new-cat-name').value = ''; renderAll();
         });
         document.getElementById('btn-export').addEventListener('click', () => {
             const a = document.createElement('a');
@@ -871,12 +902,12 @@
         document.getElementById('file-import').addEventListener('change', (e) => {
             const file = e.target.files[0]; if (!file) return;
             const reader = new FileReader();
-            reader.onload = (event) => {
+            reader.onload = async (event) => {
                 try {
                     const data = JSON.parse(event.target.result);
                     if (data.diaries && confirm('导入将覆盖当前数据，继续吗？')) {
                         diaries = data.diaries; if (data.categories) categories = data.categories;
-                        saveDiaries(); saveCategories(); renderAll(); alert('导入成功！');
+                        await saveDiaries(); await saveCategories(); renderAll(); alert('导入成功！');
                     }
                 } catch (err) { alert('解析失败'); }
                 e.target.value = '';
@@ -899,13 +930,7 @@
         tokenInput.addEventListener('input', () => localStorage.setItem('write_gh_token', tokenInput.value.trim()));
         gistIdInput.addEventListener('input', () => localStorage.setItem('write_gh_gist_id', gistIdInput.value.trim()));
 
-        const getHeaders = () => ({
-            'Accept': 'application/vnd.github+json',
-            'Authorization': 'Bearer ' + tokenInput.value.trim(),
-            'X-GitHub-Api-Version': '2022-11-28'
-        });
-
-        const getSyncData = () => JSON.stringify({ categories, diaries }, null, 2);
+        const getHeaders = window.getGhHeaders;
 
         document.getElementById('btn-create-gist').addEventListener('click', async () => {
             if (!tokenInput.value.trim()) return alert('请先填写 GitHub Token');
@@ -917,7 +942,7 @@
                     body: JSON.stringify({
                         description: '极简日记云端备份 (吾记)',
                         public: false,
-                        files: { 'wuji_backup.json': { content: getSyncData() } }
+                        files: { 'wuji_backup_index.json': { content: JSON.stringify({ categories, diaries: [] }, null, 2) } }
                     })
                 });
                 if (!res.ok) throw new Error('创建失败，请检查 Token 权限');
@@ -942,12 +967,37 @@
             statusEl.style.color = 'var(--text-second)';
 
             try {
+                const weekGroups = {};
+                const diaryIndex = diaries.map(d => {
+                    const weekId = getWeekId(d.timestamp);
+                    if (!weekGroups[weekId]) weekGroups[weekId] = [];
+                    weekGroups[weekId].push(d);
+                    
+                    return {
+                        id: d.id,
+                        content: d.content,
+                        category: d.category,
+                        timestamp: d.timestamp,
+                        has_images: (d.images && d.images.length > 0) || d.has_images
+                    };
+                });
+                
+                const files = {
+                    'wuji_backup_index.json': {
+                        content: JSON.stringify({ categories, diaries: diaryIndex }, null, 2)
+                    }
+                };
+                
+                Object.keys(weekGroups).forEach(weekId => {
+                    files[`diary_data_${weekId}.json`] = {
+                        content: JSON.stringify(weekGroups[weekId], null, 2)
+                    };
+                });
+
                 const res = await fetch(`https://api.github.com/gists/${gistId}`, {
                     method: 'PATCH',
                     headers: getHeaders(),
-                    body: JSON.stringify({
-                        files: { 'wuji_backup.json': { content: getSyncData() } }
-                    })
+                    body: JSON.stringify({ files })
                 });
                 if (!res.ok) throw new Error('上传失败，请检查 Token 或 Gist ID');
                 statusEl.textContent = '✅ 上传成功！' + new Date().toLocaleTimeString();
@@ -964,7 +1014,7 @@
             const gistId = gistIdInput.value.trim();
             if (!token || !gistId) return alert('请填写 Token 和 Gist ID');
             
-            if(!confirm('拉取云端数据将会覆盖当前设备上的所有日记和分类，确定拉取吗？')) return;
+            if(!confirm('拉取云端数据将会合并或覆盖当前记录，确定拉取吗？')) return;
 
             document.getElementById('btn-sync-down').textContent = '拉取中...';
             statusEl.textContent = '正在从 GitHub 获取数据...';
@@ -978,18 +1028,32 @@
                 if (!res.ok) throw new Error('拉取失败，请检查 Token 或 Gist ID');
                 const gistData = await res.json();
                 
-                const file = gistData.files && gistData.files['wuji_backup.json'];
-                if (!file || !file.content) throw new Error('在 Gist 中未找到日记备份文件');
+                let file = gistData.files && gistData.files['wuji_backup_index.json'];
+                if (!file) {
+                    file = gistData.files && gistData.files['wuji_backup.json'];
+                }
+                if (!file || !file.content) throw new Error('在 Gist 中未找到备份文件');
 
                 const data = JSON.parse(file.content);
-                diaries = data.diaries || [];
-                // 如果云端有分类就覆盖，没有就保留本地当前的分类
+                const newDiaries = data.diaries || [];
+                
+                const localDiariesMap = {};
+                diaries.forEach(d => localDiariesMap[d.id] = d);
+                
+                diaries = newDiaries.map(nd => {
+                    const ld = localDiariesMap[nd.id];
+                    if (ld && ld.images && ld.images.length > 0) {
+                        nd.images = ld.images;
+                    }
+                    return nd;
+                });
+
                 if (data.categories && data.categories.length > 0) {
                     categories = data.categories;
                 }
                 
-                saveDiaries();
-                saveCategories();
+                await saveDiaries();
+                await saveCategories();
                 renderAll();
 
                 statusEl.textContent = '✅ 拉取成功！数据已更新';
@@ -1001,6 +1065,99 @@
             document.getElementById('btn-sync-down').textContent = '↓ 从云端拉取';
         });
     }
+
+    
+    let currentWriteImages = [];
+    document.getElementById('image-input').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        for (let file of files) {
+            const b64 = await compressImage(file);
+            currentWriteImages.push(b64);
+        }
+        renderWriteImages();
+        e.target.value = ''; // clear
+    });
+
+    function compressImage(file) {
+        return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width, h = img.height;
+                    if (w > 800) { h = h * 800 / w; w = 800; }
+                    canvas.width = w; canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.7));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+    
+    function renderWriteImages() {
+        const c = document.getElementById('write-images-container');
+        if (!c) return;
+        c.innerHTML = currentWriteImages.map((b64, i) => `
+            <div style="position:relative; width: 60px; height: 60px; flex-shrink: 0; margin-top: 10px;">
+                <img src="${b64}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px;">
+                <button onclick="currentWriteImages.splice(${i}, 1); renderWriteImages()" style="position:absolute; top:-5px; right:-5px; background:var(--danger); color:white; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; cursor:pointer;">×</button>
+            </div>
+        `).join('');
+    }
+
+    function getWeekId(timestamp) {
+        const d = new Date(timestamp);
+        d.setHours(0,0,0,0);
+        d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+        const yearStart = new Date(d.getFullYear(), 0, 1);
+        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        return `${d.getFullYear()}_W${String(weekNo).padStart(2, '0')}`;
+    }
+
+    window.getGhHeaders = function() {
+        const tokenInput = document.getElementById('gh-token');
+        const token = tokenInput ? tokenInput.value.trim() : (localStorage.getItem('write_gh_token') || '');
+        return {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + token,
+            'X-GitHub-Api-Version': '2022-11-28'
+        };
+    };
+    
+    window.loadDiaryImages = async function(id, weekId) {
+        const token = localStorage.getItem('write_gh_token') || '';
+        const gistId = localStorage.getItem('write_gh_gist_id') || '';
+        if (!token || !gistId) return alert('请先在设置中配置同步信息');
+        
+        try {
+            const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+                headers: window.getGhHeaders()
+            });
+            if (!res.ok) throw new Error('网络请求失败');
+            const gistData = await res.json();
+            const fileName = `diary_data_${weekId}.json`;
+            const file = gistData.files[fileName];
+            if (!file) throw new Error('未找到该周图片数据');
+            const weekDiaries = JSON.parse(file.content);
+            const remoteDiary = weekDiaries.find(d => d.id === id);
+            if (remoteDiary && remoteDiary.images) {
+                const localDiary = diaries.find(d => d.id === id);
+                if (localDiary) {
+                    localDiary.images = remoteDiary.images;
+                    await saveDiaries();
+                    resetPaginationAndRender();
+                }
+            } else {
+                throw new Error('远程数据无图片');
+            }
+        } catch (e) {
+            alert('加载图片失败: ' + e.message);
+        }
+    };
 
     function formatTime(ts) {
         const d = new Date(ts);
