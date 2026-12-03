@@ -428,6 +428,10 @@
                 </div>
                 <div id="sync-status" style="font-size: 12px; color: var(--text-second); margin-top: 10px; text-align: center;">配置完成后点击上传或拉取</div>
             </div>
+            <div class="settings-title">存储管理</div>
+            <div class="settings-section">
+                <button class="sheet-item" id="btn-clear-cache" style="color:var(--text-main)">清理本地图片缓存</button>
+            </div>
             <div class="settings-title">数据备份</div>
             <div class="settings-section">
                 <button class="sheet-item" id="btn-export" style="color:var(--text-main)">导出数据 (JSON)</button>
@@ -975,6 +979,12 @@
             a.download = `wuji_backup_${new Date().toISOString().slice(0,10)}.json`;
             a.click();
         });
+        
+        document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+            await cleanLocalImageCache(2);
+            alert('清理完成！较老的图片已从本地移除，需要时将从云端按需加载。');
+        });
+
         document.getElementById('btn-import').addEventListener('click', () => document.getElementById('file-import').click());
         document.getElementById('file-import').addEventListener('change', (e) => {
             const file = e.target.files[0]; if (!file) return;
@@ -997,7 +1007,31 @@
         });
     }
 
-            // ==== GitHub Gist 同步逻辑 ====
+            async function cleanLocalImageCache(keepWeeks = 12) {
+        const weekMap = new Set();
+        diaries.forEach(d => {
+            weekMap.add(getWeekId(d.timestamp));
+        });
+        const weeks = Array.from(weekMap).sort().reverse();
+        
+        const weeksToKeep = new Set(weeks.slice(0, keepWeeks));
+        
+        let cleaned = false;
+        diaries.forEach(d => {
+            const wid = getWeekId(d.timestamp);
+            if (!weeksToKeep.has(wid) && !d.dirty && d.images && d.images.length > 0) {
+                delete d.images;
+                d.has_images = true;
+                cleaned = true;
+            }
+        });
+        if (cleaned) {
+            await saveDiaries();
+            resetPaginationAndRender();
+        }
+    }
+
+    // ==== GitHub Gist 同步逻辑 ====
     function setupGistSync() {
         const tokenInput = document.getElementById('gh-token');
         const gistIdInput = document.getElementById('gh-gist-id');
@@ -1093,6 +1127,8 @@
                 await saveDiaries();
                 deletedDirtyWeeks = [];
                 localStorage.removeItem('wuji_deleted_weeks');
+                
+                await cleanLocalImageCache(12);
 
                 statusEl.textContent = '✅ 上传成功！' + new Date().toLocaleTimeString();
                 statusEl.style.color = 'var(--primary)';
@@ -1146,6 +1182,30 @@
                     categories = data.categories;
                 }
                 
+                const currentWeekId = getWeekId(Date.now());
+                const prevWeekId = getWeekId(Date.now() - 7 * 86400 * 1000);
+                
+                const fetchWeekImages = (weekId) => {
+                    const fileName = `diary_data_${weekId}.json`;
+                    const f = gistData.files && gistData.files[fileName];
+                    if (f && f.content) {
+                        try {
+                            const weekDiaries = JSON.parse(f.content);
+                            weekDiaries.forEach(wd => {
+                                if (wd.images && wd.images.length > 0) {
+                                    const ld = diaries.find(d => d.id === wd.id);
+                                    if (ld) {
+                                        ld.images = wd.images;
+                                    }
+                                }
+                            });
+                        } catch (e) {}
+                    }
+                };
+                
+                fetchWeekImages(currentWeekId);
+                fetchWeekImages(prevWeekId);
+
                 deletedDirtyWeeks = [];
                 localStorage.removeItem('wuji_deleted_weeks');
 
