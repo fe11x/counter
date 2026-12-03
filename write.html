@@ -340,6 +340,27 @@
             width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
             font-size: 14px; background: var(--bg-body); outline: none; color: var(--text-main);
         }
+        /* 图片查看器 */
+        .image-viewer {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #000;
+            z-index: 9999;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            touch-action: none;
+            overflow: hidden;
+        }
+        .image-viewer.show {
+            display: flex;
+        }
+        .image-viewer img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transform-origin: center;
+        }
     </style>
 </head>
 <body>
@@ -433,6 +454,11 @@
         <div id="move-cat-list"></div>
         <button class="sheet-item sheet-cancel" id="btn-cancel-move">取消</button>
     </div>
+</div>
+
+<!-- 图片查看器 -->
+<div id="image-viewer" class="image-viewer">
+    <img id="viewer-img" src="" alt="Fullscreen">
 </div>
 
 <script>
@@ -658,7 +684,7 @@
                 
                 const imagesHtml = (diary.images && diary.images.length > 0) ? `
                 <div style="display:flex; gap:8px; margin-top:8px; overflow-x:auto;">
-                    ${diary.images.map(img => `<img src="${img}" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px;">`).join('')}
+                    ${diary.images.map(img => `<img src="${img}" onclick="openImageViewer('${img}')" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;">`).join('')}
                 </div>` : (diary.has_images && (!diary.images || diary.images.length === 0) ? `
                 <div style="margin-top:8px; padding: 10px; background: var(--bg-body); border-radius: 8px; text-align: center; color: var(--primary); cursor: pointer; font-size: 14px;" onclick="loadDiaryImages(${diary.id}, '${getWeekId(diary.timestamp)}')">图片未下载，点击加载</div>
                 ` : '');
@@ -1103,8 +1129,8 @@
         if (!c) return;
         c.innerHTML = currentWriteImages.map((b64, i) => `
             <div style="position:relative; width: 60px; height: 60px; flex-shrink: 0; margin-top: 10px;">
-                <img src="${b64}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px;">
-                <button onclick="currentWriteImages.splice(${i}, 1); renderWriteImages()" style="position:absolute; top:-5px; right:-5px; background:var(--danger); color:white; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; cursor:pointer;">×</button>
+                <img src="${b64}" onclick="openImageViewer('${b64}')" style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;">
+                <button onclick="currentWriteImages.splice(${i}, 1); renderWriteImages(); event.stopPropagation();" style="position:absolute; top:-5px; right:-5px; background:var(--danger); color:white; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; cursor:pointer;">×</button>
             </div>
         `).join('');
     }
@@ -1166,6 +1192,112 @@
         return `${h}:${min}`;
     }
     function escapeHtml(str) { return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+    // ==== 图片查看器逻辑 ====
+    const imageViewer = document.getElementById('image-viewer');
+    const viewerImg = document.getElementById('viewer-img');
+
+    let currentScale = 1;
+    let currentX = 0;
+    let currentY = 0;
+    let startX = 0;
+    let startY = 0;
+    let initialDistance = 0;
+    let initialScale = 1;
+
+    window.openImageViewer = function(src) {
+        viewerImg.src = src;
+        currentScale = 1;
+        currentX = 0;
+        currentY = 0;
+        updateTransform();
+        imageViewer.classList.add('show');
+    };
+
+    window.closeImageViewer = function() {
+        imageViewer.classList.remove('show');
+        viewerImg.src = '';
+    };
+
+    let isDragging = false;
+    let hasMoved = false;
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    imageViewer.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const touches = e.touches;
+        hasMoved = false;
+
+        if (touches.length === 1) {
+            touchStartX = touches[0].clientX;
+            touchStartY = touches[0].clientY;
+            isDragging = currentScale > 1;
+            startX = touches[0].clientX - currentX;
+            startY = touches[0].clientY - currentY;
+        } else if (touches.length === 2) {
+            isDragging = false;
+            initialDistance = Math.hypot(
+                touches[0].clientX - touches[1].clientX,
+                touches[0].clientY - touches[1].clientY
+            );
+            initialScale = currentScale;
+        }
+    }, {passive: false});
+
+    imageViewer.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const touches = e.touches;
+
+        if (touches.length === 1) {
+            if (Math.abs(touches[0].clientX - touchStartX) > 5 || Math.abs(touches[0].clientY - touchStartY) > 5) {
+                hasMoved = true;
+            }
+        } else {
+            hasMoved = true;
+        }
+
+        if (touches.length === 1 && isDragging) {
+            currentX = touches[0].clientX - startX;
+            currentY = touches[0].clientY - startY;
+            updateTransform();
+        } else if (touches.length === 2) {
+            const distance = Math.hypot(
+                touches[0].clientX - touches[1].clientX,
+                touches[0].clientY - touches[1].clientY
+            );
+            currentScale = Math.max(1, Math.min(initialScale * (distance / initialDistance), 5));
+            updateTransform();
+        }
+    }, {passive: false});
+
+    imageViewer.addEventListener('touchend', (e) => {
+        const touches = e.touches;
+        if (touches.length === 0) {
+            isDragging = false;
+            // 如果没有滑动，或者是单击，关闭
+            if (!hasMoved) {
+                closeImageViewer();
+            } else {
+                // 如果只剩下一个触点松开，并且缩放被改回了1
+                if (currentScale <= 1) {
+                    currentX = 0;
+                    currentY = 0;
+                    updateTransform();
+                }
+            }
+        } else if (touches.length === 1) {
+            if (currentScale > 1) {
+                isDragging = true;
+                startX = touches[0].clientX - currentX;
+                startY = touches[0].clientY - currentY;
+            }
+        }
+    });
+
+    function updateTransform() {
+        viewerImg.style.transform = `translate(${currentX}px, ${currentY}px) scale(${currentScale})`;
+    }
 
     init();
 </script>
