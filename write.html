@@ -70,6 +70,18 @@
             font-weight: 700;
         }
 
+        .header-filter {
+            border: none;
+            background: rgba(0,0,0,0.05);
+            border-radius: 12px;
+            padding: 6px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+            outline: none;
+            max-width: 120px;
+        }
+
         .btn-icon {
             background: none;
             border: none;
@@ -364,13 +376,13 @@
     <header>
         <div class="header-top">
             <div class="header-title">吾记</div>
+            <select id="filter-select" class="header-filter"></select>
             <button class="btn-icon" id="btn-settings">⚙️</button>
         </div>
         <div class="search-box">
             <span class="search-icon">🔍</span>
             <input type="text" id="search-input" placeholder="搜索记录...">
         </div>
-        <div class="filter-scroll" id="filter-container"></div>
     </header>
 
     <main class="diary-list" id="diary-list-container">
@@ -820,17 +832,22 @@
 
     // ==== 其他视图与事件 ====
     function renderFilters() {
-        const container = document.getElementById('filter-container');
-        let html = `<div class="cat-pill" style="${currentFilterCat === '全部' ? 'background:#1C1C1E; color:#fff; border-color:#1C1C1E;' : 'color:#8E8E93;'}" onclick="setFilter('全部')">全部</div>`;
+        const select = document.getElementById('filter-select');
+        if (!select) return;
+        let html = `<option value="全部">全部记录</option>`;
         categories.forEach(cat => {
-            const isActive = currentFilterCat === cat.name;
-            const style = isActive ? `background:${cat.color}; color:#fff; border-color:${cat.color};` : `color:${cat.color}; border-color:${cat.color}40;`;
-            html += `<div class="cat-pill" style="${style}" onclick="setFilter('${cat.name}')">${cat.name}</div>`;
+            html += `<option value="${cat.name}">${cat.name}</option>`;
         });
-        container.innerHTML = html;
+        select.innerHTML = html;
+        select.value = currentFilterCat;
     }
 
-    function setFilter(cat) { currentFilterCat = cat; renderFilters(); resetPaginationAndRender(); }
+    function setFilter(cat) { 
+        currentFilterCat = cat; 
+        const select = document.getElementById('filter-select');
+        if (select) select.value = cat;
+        resetPaginationAndRender(); 
+    }
 
     function renderWriteCategories() {
         document.getElementById('write-category-container').innerHTML = categories.map(cat => {
@@ -915,6 +932,10 @@
     };
 
     function setupEventListeners() {
+        document.getElementById('filter-select').addEventListener('change', (e) => {
+            currentFilterCat = e.target.value;
+            resetPaginationAndRender();
+        });
         document.getElementById('btn-fab').addEventListener('click', () => {
             editingDiaryId = null;
             document.getElementById('write-modal-title').textContent = '新记录';
