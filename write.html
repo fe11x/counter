@@ -267,6 +267,8 @@
         .swipe-content.swiping {
             transition: none;
         }
+        .diary-card { cursor: pointer; transition: background-color 0.2s; }
+        .diary-card:active { background-color: #E5E5EA; }
 
         .card-content {
             font-size: 16px;
@@ -745,9 +747,9 @@
             
             const imagesHtml = (diary.images && diary.images.length > 0) ? `
                 <div style="display:flex; gap:8px; margin-top:8px; overflow-x:auto;">
-                    ${diary.images.map(img => `<img src="${img}" onclick="openImageViewer('${img}')" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;">`).join('')}
+                    ${diary.images.map(img => `<img src="${img}" onclick="event.stopPropagation(); openImageViewer('${img}')" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;">`).join('')}
                 </div>` : (diary.has_images && (!diary.images || diary.images.length === 0) ? `
-                <div style="margin-top:8px; padding: 10px; background: var(--bg-body); border-radius: 8px; text-align: center; color: var(--primary); cursor: pointer; font-size: 14px;" onclick="loadDiaryImages(${diary.id}, '${getWeekId(diary.timestamp)}')">图片未下载，点击加载</div>
+                <div style="margin-top:8px; padding: 10px; background: var(--bg-body); border-radius: 8px; text-align: center; color: var(--primary); cursor: pointer; font-size: 14px;" onclick="event.stopPropagation(); loadDiaryImages(${diary.id}, '${getWeekId(diary.timestamp)}')">图片未下载，点击加载</div>
                 ` : '');
                 
             const isLast = index === data.length - 1;
@@ -774,10 +776,9 @@
                 <div class="timeline-right">
                     <div class="swipe-wrapper" data-id="${diary.id}">
                         <div class="swipe-actions">
-                            <button class="action-btn action-edit" onclick="editDiary(${diary.id})">改</button>
-                            ${allowDelete ? `<button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>` : ''}
+                            ${allowDelete ? `<button class="action-btn action-delete" onclick="event.stopPropagation(); deleteDiary(${diary.id})">删</button>` : ''}
                         </div>
-                        <div class="swipe-content diary-card">
+                        <div class="swipe-content diary-card" onclick="editDiary(${diary.id})">
                             <div class="card-content">${escapeHtml(diary.content)}${imagesHtml}</div>
                         </div>
                     </div>
@@ -824,8 +825,9 @@
 
             item.addEventListener('touchmove', (e) => {
                 if (!isSwiping) return;
+                const maxSwipe = allowDelete ? -70 : 0;
+                if (maxSwipe === 0) return;
                 const deltaX = e.touches[0].clientX - startX;
-                const maxSwipe = allowDelete ? -140 : -70; // 动态最大滑动距离
                 if (deltaX < 0) {
                     currentX = Math.max(deltaX, maxSwipe);
                     content.style.transform = `translateX(${currentX}px)`;
@@ -835,7 +837,11 @@
             item.addEventListener('touchend', () => {
                 isSwiping = false;
                 content.classList.remove('swiping');
-                const maxSwipe = allowDelete ? -140 : -70;
+                const maxSwipe = allowDelete ? -70 : 0;
+                if (maxSwipe === 0) {
+                    currentX = 0;
+                    return;
+                }
                 const SWIPE_THRESHOLD = maxSwipe / 2;
                 if (currentX < SWIPE_THRESHOLD) {
                     content.style.transform = `translateX(${maxSwipe}px)`;
