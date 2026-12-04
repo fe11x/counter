@@ -568,7 +568,17 @@
     let currentFilterDate = '';
     let currentSearchKeyword = '';
     let selectedWriteCat = '';
-    let editingDiaryId = null; // 用于编辑日记时记录ID
+    let editingDiaryId = null;
+    let originalWriteState = '';
+    
+    function getCurrentWriteState() {
+        return JSON.stringify({
+            content: document.getElementById('diary-input').value.trim(),
+            category: selectedWriteCat,
+            images: currentWriteImages,
+            time: document.getElementById('diary-time-input') ? document.getElementById('diary-time-input').value : ''
+        });
+    } // 用于编辑日记时记录ID
     let deletedDirtyWeeks = JSON.parse(localStorage.getItem('wuji_deleted_weeks') || '[]');
     let allowDelete = localStorage.getItem('write_settings_allow_delete') === 'true';
 
@@ -930,6 +940,7 @@
             if (activeContent) activeContent.style.transform = `translateX(0px)`;
             activeSwipeId = null;
         }
+        originalWriteState = getCurrentWriteState();
     };
 
     async function addDiary(content, category, timestamp) {
@@ -1009,9 +1020,12 @@
             renderWriteImages();
             document.getElementById('write-view').classList.add('show');
             setTimeout(() => document.getElementById('diary-input').focus(), 300);
+            originalWriteState = getCurrentWriteState();
         });
         document.getElementById('btn-cancel-write').addEventListener('click', () => {
-            if (document.getElementById('diary-input').value.trim() && !confirm('内容未保存，放弃吗？')) return;
+            const currentState = getCurrentWriteState();
+            const isChanged = originalWriteState !== currentState;
+            if (isChanged && !confirm('内容已修改，确认放弃保存吗？')) return;
             editingDiaryId = null;
             document.getElementById('write-view').classList.remove('show');
         });
