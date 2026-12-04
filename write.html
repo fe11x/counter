@@ -657,13 +657,27 @@
         if(isFirstPage) lastRenderedDate = '';
         
         let html = '';
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const yesterday = today - 86400000;
+
         data.forEach((diary, index) => {
             const dt = new Date(diary.timestamp);
+            const dtDay = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+            
             const y = dt.getFullYear();
             const m = String(dt.getMonth() + 1).padStart(2, '0');
             const day = String(dt.getDate()).padStart(2, '0');
-            const dateKey = `${m}-${day}`; // 10-24
-            const yearKey = y !== new Date().getFullYear() ? `${y}` : ''; // 不是今年显示年份
+            let dateKey = `${m}-${day}`; // 10-24
+            let yearKey = y !== now.getFullYear() ? `${y}` : ''; // 不是今年显示年份
+            
+            if (dtDay === today) {
+                dateKey = '今天';
+                yearKey = '';
+            } else if (dtDay === yesterday) {
+                dateKey = '昨天';
+                yearKey = '';
+            }
             
             const isNewDay = dateKey !== lastRenderedDate;
             lastRenderedDate = dateKey;
@@ -674,7 +688,14 @@
             }
             
             const catColor = getCatColor(diary.category);
-            const time = formatTime(diary.timestamp);
+            
+            const diffMs = now.getTime() - diary.timestamp;
+            const diffMins = Math.floor(diffMs / 60000);
+            let timeStr = formatTime(diary.timestamp);
+            if (diffMs >= 0 && diffMs < 3600000) {
+                if (diffMins <= 0) timeStr = '刚刚';
+                else timeStr = diffMins + 'min';
+            }
             
             let dotHtml = '';
             if (isNewDay) {
@@ -708,7 +729,7 @@
                 <div class="timeline-left">
                     <div class="timeline-line" style="${lineStyle}"></div>
                     ${isNewDay ? `<div class="timeline-date">${dateKey}</div>${yearKey ? `<div class="timeline-year">${yearKey}</div>` : ''}` : ''}
-                    <div class="timeline-time" style="margin-top: ${isNewDay ? '4px' : '6px'};">${time}</div>
+                    <div class="timeline-time" style="margin-top: ${isNewDay ? '4px' : '6px'};">${timeStr}</div>
                     ${dotHtml}
                 </div>
                 <div class="timeline-right">
