@@ -413,6 +413,9 @@
             <button class="btn-save" id="btn-save">保存</button>
         </div>
         <div class="write-category-wrap filter-scroll" id="write-category-container"></div>
+        <div style="padding: 10px 20px 0; background: var(--bg-card);">
+            <input type="datetime-local" id="diary-time-input" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:14px; background:var(--bg-body); color:var(--text-main); outline:none;">
+        </div>
         <div class="editor-container">
             <textarea id="diary-input" placeholder="今天发生了什么事..."></textarea>
         </div>
@@ -886,6 +889,11 @@
         const diary = diaries.find(d => d.id === id);
         if (!diary) return;
         editingDiaryId = id;
+        
+        const dt = new Date(diary.timestamp);
+        dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+        document.getElementById('diary-time-input').value = dt.toISOString().slice(0,16);
+        
         document.getElementById('write-modal-title').textContent = '编辑记录';
         document.getElementById('diary-input').value = diary.content;
         selectedWriteCat = diary.category;
@@ -902,8 +910,9 @@
         }
     };
 
-    async function addDiary(content, category) {
-        diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now(), images: currentWriteImages.slice(), dirty: true });
+    async function addDiary(content, category, timestamp) {
+        diaries.unshift({ id: Date.now(), content, category, timestamp: timestamp, images: currentWriteImages.slice(), dirty: true });
+        diaries.sort((a, b) => b.timestamp - a.timestamp);
         await saveDiaries();
         currentWriteImages = [];
         renderWriteImages();
@@ -946,6 +955,11 @@
         });
         document.getElementById('btn-fab').addEventListener('click', () => {
             editingDiaryId = null;
+            
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('diary-time-input').value = now.toISOString().slice(0,16);
+            
             document.getElementById('write-modal-title').textContent = '新记录';
             document.getElementById('diary-input').value = '';
             currentWriteImages = [];
@@ -963,18 +977,31 @@
             const val = document.getElementById('diary-input').value.trim();
             if (!val) return alert('记录点什么吧');
             
+            const selectedTimeStr = document.getElementById('diary-time-input').value;
+            const selectedTime = selectedTimeStr ? new Date(selectedTimeStr).getTime() : Date.now();
+            
             if (editingDiaryId) {
                 const diary = diaries.find(d => d.id === editingDiaryId);
                 if (diary) {
+                    const oldWeekId = getWeekId(diary.timestamp);
+                    const newWeekId = getWeekId(selectedTime);
+                    if (oldWeekId !== newWeekId) {
+                        if (!deletedDirtyWeeks.includes(oldWeekId)) {
+                            deletedDirtyWeeks.push(oldWeekId);
+                            localStorage.setItem('wuji_deleted_weeks', JSON.stringify(deletedDirtyWeeks));
+                        }
+                    }
+                    diary.timestamp = selectedTime;
                     diary.content = val;
                     diary.category = selectedWriteCat;
                     diary.images = currentWriteImages.slice();
                     diary.dirty = true;
+                    diaries.sort((a, b) => b.timestamp - a.timestamp);
                     await saveDiaries();
                     resetPaginationAndRender();
                 }
             } else {
-                addDiary(val, selectedWriteCat);
+                addDiary(val, selectedWriteCat, selectedTime);
             }
             editingDiaryId = null;
             document.getElementById('write-view').classList.remove('show');
