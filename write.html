@@ -49,9 +49,8 @@
 
         /* 顶部导航 */
         header {
-            background: rgba(242, 242, 247, 0.85);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: var(--primary);
+            color: white;
             position: sticky;
             top: 0;
             z-index: 100;
@@ -68,18 +67,23 @@
         .header-title {
             font-size: 22px;
             font-weight: 700;
+            color: white;
         }
 
         .header-filter {
             border: none;
-            background: rgba(0,0,0,0.05);
+            background: rgba(255, 255, 255, 0.25);
             border-radius: 12px;
             padding: 6px 12px;
             font-size: 14px;
             font-weight: 600;
-            color: var(--text-main);
+            color: white;
             outline: none;
             max-width: 120px;
+        }
+
+        .header-filter option {
+            color: var(--text-main);
         }
 
         .btn-icon {
@@ -99,7 +103,8 @@
             padding: 10px 16px 10px 36px;
             border-radius: 12px;
             border: none;
-            background: rgba(0,0,0,0.05);
+            background: #FFFFFF;
+            color: var(--text-main);
             font-size: 15px;
             outline: none;
         }
@@ -377,9 +382,12 @@
         <div class="header-top">
             <div class="header-title">吾记</div>
             <select id="filter-select" class="header-filter"></select>
-            <button class="btn-icon" id="btn-settings">⚙️</button>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn-icon" id="btn-search-toggle">🔍</button>
+                <button class="btn-icon" id="btn-settings">⚙️</button>
+            </div>
         </div>
-        <div class="search-box">
+        <div class="search-box" id="search-box-container" style="display: none; margin-top: 8px;">
             <span class="search-icon">🔍</span>
             <input type="text" id="search-input" placeholder="搜索记录...">
         </div>
@@ -974,6 +982,22 @@
         });
         document.getElementById('btn-settings').addEventListener('click', () => document.getElementById('settings-view').classList.add('show'));
         document.getElementById('btn-close-settings').addEventListener('click', () => document.getElementById('settings-view').classList.remove('show'));
+        
+        document.getElementById('btn-search-toggle').addEventListener('click', () => {
+            const container = document.getElementById('search-box-container');
+            const input = document.getElementById('search-input');
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                // small delay to ensure display:block applies before focusing
+                setTimeout(() => input.focus(), 50); 
+            } else {
+                container.style.display = 'none';
+                input.value = '';
+                currentSearchKeyword = '';
+                resetPaginationAndRender();
+            }
+        });
+
         document.getElementById('search-input').addEventListener('input', (e) => {
             currentSearchKeyword = e.target.value.trim();
             resetPaginationAndRender();
