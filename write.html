@@ -135,41 +135,50 @@
         }
 
         /* 时间轴布局 */
-        .timeline-group {
+        .timeline-item {
             display: flex;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
         .timeline-left {
-            width: 50px;
+            width: 55px;
             flex-shrink: 0;
             position: relative;
             text-align: right;
             padding-right: 12px;
+            display: block;
         }
         /* 时间线 */
-        .timeline-left::after {
-            content: '';
+        .timeline-line {
             position: absolute;
-            right: 0px;
-            top: 18px;
-            bottom: -30px;
+            right: 0;
+            bottom: -8px;
             width: 2px;
             background: var(--border);
+            z-index: 1;
         }
-        .timeline-group:last-child .timeline-left::after {
+        .timeline-item:last-child .timeline-line {
             display: none;
+        }
+        .timeline-time {
+            font-size: 12px;
+            color: var(--text-second);
+            line-height: 1;
+            text-align: right;
         }
         .timeline-date {
             font-size: 13px;
             font-weight: 600;
             color: var(--text-main);
-            margin-top: 2px;
+            margin: 0;
             line-height: 1.2;
+            text-align: right;
         }
         .timeline-year {
             font-size: 10px;
             color: var(--text-second);
             margin-top: 2px;
+            text-align: right;
+            line-height: 1;
         }
         /* 时间点 */
         .timeline-dot {
@@ -183,6 +192,14 @@
             border: 2px solid var(--primary);
             z-index: 2;
         }
+        .timeline-dot-solid {
+            position: absolute;
+            right: -2px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            z-index: 2;
+        }
         
         .timeline-right {
             flex: 1;
@@ -193,7 +210,6 @@
         /* 左滑容器 */
         .swipe-wrapper {
             position: relative;
-            margin-bottom: 8px;
             border-radius: 10px;
             overflow: hidden;
             background: var(--bg-body);
@@ -235,27 +251,6 @@
             transition: none;
         }
 
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 4px;
-        }
-        .card-meta {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .card-category {
-            font-size: 12px;
-            padding: 1px 6px;
-            border-radius: 6px;
-            font-weight: 600;
-        }
-        .card-time {
-            font-size: 13px;
-            color: var(--text-second);
-        }
         .card-content {
             font-size: 16px;
             white-space: pre-wrap;
@@ -661,63 +656,71 @@
     function buildTimelineHTML(data, isFirstPage) {
         if(isFirstPage) lastRenderedDate = '';
         
-        // 分组
-        const groups = {};
-        data.forEach(d => {
-            const dt = new Date(d.timestamp);
+        let html = '';
+        data.forEach((diary, index) => {
+            const dt = new Date(diary.timestamp);
             const y = dt.getFullYear();
             const m = String(dt.getMonth() + 1).padStart(2, '0');
             const day = String(dt.getDate()).padStart(2, '0');
             const dateKey = `${m}-${day}`; // 10-24
             const yearKey = y !== new Date().getFullYear() ? `${y}` : ''; // 不是今年显示年份
             
-            const groupKey = `${yearKey}|${dateKey}`;
-            if (!groups[groupKey]) groups[groupKey] = { date: dateKey, year: yearKey, items: [] };
-            groups[groupKey].items.push(d);
-        });
-
-        let html = '';
-        Object.keys(groups).forEach(key => {
-            const group = groups[key];
-            const isSameAsLast = group.date === lastRenderedDate;
-            lastRenderedDate = group.date;
-
-            const itemsHtml = group.items.map(diary => {
-                const color = getCatColor(diary.category);
-                const time = formatTime(diary.timestamp);
-                
-                const imagesHtml = (diary.images && diary.images.length > 0) ? `
+            const isNewDay = dateKey !== lastRenderedDate;
+            lastRenderedDate = dateKey;
+            
+            let dotTop = 12;
+            if (isNewDay) {
+                dotTop = yearKey ? 38 : 26;
+            }
+            
+            const catColor = getCatColor(diary.category);
+            const time = formatTime(diary.timestamp);
+            
+            let dotHtml = '';
+            if (isNewDay) {
+                dotHtml = `<div class="timeline-dot" style="top: 4px; border-color: var(--primary);"></div><div class="timeline-dot-solid" style="top: ${dotTop - 3}px; background-color: ${catColor};"></div>`;
+            } else {
+                dotHtml = `<div class="timeline-dot-solid" style="top: ${dotTop - 3}px; background-color: ${catColor};"></div>`;
+            }
+            
+            const imagesHtml = (diary.images && diary.images.length > 0) ? `
                 <div style="display:flex; gap:8px; margin-top:8px; overflow-x:auto;">
                     ${diary.images.map(img => `<img src="${img}" onclick="openImageViewer('${img}')" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;">`).join('')}
                 </div>` : (diary.has_images && (!diary.images || diary.images.length === 0) ? `
                 <div style="margin-top:8px; padding: 10px; background: var(--bg-body); border-radius: 8px; text-align: center; color: var(--primary); cursor: pointer; font-size: 14px;" onclick="loadDiaryImages(${diary.id}, '${getWeekId(diary.timestamp)}')">图片未下载，点击加载</div>
                 ` : '');
-
-                return `
-                <div class="swipe-wrapper" data-id="${diary.id}">
-                    <div class="swipe-actions">
-                        <button class="action-btn action-edit" onclick="editDiary(${diary.id})">改</button>
-                        ${allowDelete ? `<button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>` : ''}
-                    </div>
-                    <div class="swipe-content diary-card">
-                        <div class="card-header">
-                            <div class="card-meta">
-                                <span class="card-category" style="background:${color}15; color:${color};">${diary.category}</span>
-                            </div>
-                            <div class="card-time">${time}</div>
-                        </div>
-                        <div class="card-content">${escapeHtml(diary.content)}${imagesHtml}</div>
-                    </div>
-                </div>`;
-            }).join('');
+                
+            const isLast = index === data.length - 1;
+            // If it's the very first item, start the line at the center of the date dot (approx 8px). Otherwise, start at 0 to connect with the previous item.
+            let lineTop = index === 0 ? 8 : 0; 
+            let lineStyle = `top: ${lineTop}px; `;
+            
+            if (isLast) {
+                // For the last item, stop the line exactly at its own time dot (dotTop).
+                lineStyle += `bottom: auto; height: ${dotTop - lineTop}px; display: block;`;
+            } else {
+                // For other items, extend the line down by 8px (to cover the margin-bottom between items) so it perfectly touches the top:0 of the next item.
+                lineStyle += `bottom: -8px; display: block;`;
+            }
 
             html += `
-            <div class="timeline-group">
+            <div class="timeline-item">
                 <div class="timeline-left">
-                    ${!isSameAsLast ? `<div class="timeline-date">${group.date}</div><div class="timeline-year">${group.year}</div><div class="timeline-dot" style="border-color:${getCatColor(group.items[0].category)}"></div>` : `<div class="timeline-dot" style="top:25px; border-color:${getCatColor(group.items[0].category)}"></div>`}
+                    <div class="timeline-line" style="${lineStyle}"></div>
+                    ${isNewDay ? `<div class="timeline-date">${dateKey}</div>${yearKey ? `<div class="timeline-year">${yearKey}</div>` : ''}` : ''}
+                    <div class="timeline-time" style="margin-top: ${isNewDay ? '4px' : '6px'};">${time}</div>
+                    ${dotHtml}
                 </div>
                 <div class="timeline-right">
-                    ${itemsHtml}
+                    <div class="swipe-wrapper" data-id="${diary.id}">
+                        <div class="swipe-actions">
+                            <button class="action-btn action-edit" onclick="editDiary(${diary.id})">改</button>
+                            ${allowDelete ? `<button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>` : ''}
+                        </div>
+                        <div class="swipe-content diary-card">
+                            <div class="card-content">${escapeHtml(diary.content)}${imagesHtml}</div>
+                        </div>
+                    </div>
                 </div>
             </div>`;
         });
