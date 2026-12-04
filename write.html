@@ -380,7 +380,13 @@
 <div class="app-container">
     <header>
         <div class="header-top">
-            <div class="header-title">吾记</div>
+            <div style="display: flex; align-items: center; gap: 4px;">
+                <div style="position: relative; width: 32px; height: 32px; display: flex; justify-content: center; align-items: center;">
+                    <span style="font-size: 24px;">📅</span>
+                    <input type="date" id="date-filter-input" style="position: absolute; opacity: 0; top: 0; left: 0; width: 100%; height: 100%; cursor: pointer;">
+                </div>
+                <button id="btn-clear-date" style="display: none; font-size: 10px; background: rgba(255,255,255,0.3); border: none; border-radius: 50%; width: 18px; height: 18px; color: white; cursor: pointer; align-items: center; justify-content: center; padding: 0;">✖</button>
+            </div>
             <select id="filter-select" class="header-filter"></select>
             <div style="display: flex; gap: 8px;">
                 <button class="btn-icon" id="btn-search-toggle">🔍</button>
@@ -557,6 +563,7 @@
     let diaries = [];
     let categories = [];
     let currentFilterCat = '全部';
+    let currentFilterDate = '';
     let currentSearchKeyword = '';
     let selectedWriteCat = '';
     let editingDiaryId = null; // 用于编辑日记时记录ID
@@ -624,7 +631,16 @@
         filteredDataCache = diaries.filter(d => {
             const matchCat = currentFilterCat === '全部' || d.category === currentFilterCat;
             const matchKw = !currentSearchKeyword || d.content.toLowerCase().includes(currentSearchKeyword.toLowerCase());
-            return matchCat && matchKw;
+            
+            let matchDate = true;
+            if (currentFilterDate) {
+                const dDate = new Date(d.timestamp);
+                dDate.setMinutes(dDate.getMinutes() - dDate.getTimezoneOffset());
+                const dDateString = dDate.toISOString().slice(0, 10);
+                matchDate = (dDateString === currentFilterDate);
+            }
+
+            return matchCat && matchKw && matchDate;
         });
         timelineContainer.innerHTML = ''; // 清空
         renderTimelinePage();
@@ -949,6 +965,26 @@
     };
 
     function setupEventListeners() {
+        const dateInput = document.getElementById('date-filter-input');
+        const btnClearDate = document.getElementById('btn-clear-date');
+        
+        dateInput.addEventListener('change', (e) => {
+            currentFilterDate = e.target.value;
+            if (currentFilterDate) {
+                btnClearDate.style.display = 'flex';
+            } else {
+                btnClearDate.style.display = 'none';
+            }
+            resetPaginationAndRender();
+        });
+
+        btnClearDate.addEventListener('click', () => {
+            currentFilterDate = '';
+            dateInput.value = '';
+            btnClearDate.style.display = 'none';
+            resetPaginationAndRender();
+        });
+
         document.getElementById('filter-select').addEventListener('change', (e) => {
             currentFilterCat = e.target.value;
             resetPaginationAndRender();
