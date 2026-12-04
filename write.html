@@ -218,7 +218,6 @@
             justify-content: center;
             cursor: pointer;
         }
-        .action-move { background: var(--warning); }
         .action-edit { background: #007AFF; }
         .action-delete { background: var(--danger); }
 
@@ -452,15 +451,6 @@
     </div>
 </div>
 
-<!-- 移动分类 Action Sheet -->
-<div class="overlay" id="move-overlay">
-    <div class="action-sheet">
-        <div class="sheet-title">移动到分类</div>
-        <div id="move-cat-list"></div>
-        <button class="sheet-item sheet-cancel" id="btn-cancel-move">取消</button>
-    </div>
-</div>
-
 <!-- 图片查看器 -->
 <div id="image-viewer" class="image-viewer">
     <img id="viewer-img" src="" alt="Fullscreen">
@@ -544,7 +534,6 @@
     let currentFilterCat = '全部';
     let currentSearchKeyword = '';
     let selectedWriteCat = '';
-    let targetMoveDiaryId = null; // 用于移动分类时记录ID
     let editingDiaryId = null; // 用于编辑日记时记录ID
     let deletedDirtyWeeks = JSON.parse(localStorage.getItem('wuji_deleted_weeks') || '[]');
 
@@ -700,7 +689,6 @@
                 <div class="swipe-wrapper" data-id="${diary.id}">
                     <div class="swipe-actions">
                         <button class="action-btn action-edit" onclick="editDiary(${diary.id})">改</button>
-                        <button class="action-btn action-move" onclick="openMoveModal(${diary.id})">移</button>
                         <button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>
                     </div>
                     <div class="swipe-content diary-card">
@@ -768,7 +756,7 @@
                 if (!isSwiping) return;
                 const deltaX = e.touches[0].clientX - startX;
                 if (deltaX < 0) {
-                    currentX = Math.max(deltaX, -210); // 按钮总宽度 210px
+                    currentX = Math.max(deltaX, -140); // 按钮总宽度 140px
                     content.style.transform = `translateX(${currentX}px)`;
                 }
             }, {passive: true});
@@ -777,7 +765,7 @@
                 isSwiping = false;
                 content.classList.remove('swiping');
                 if (currentX < SWIPE_THRESHOLD) {
-                    content.style.transform = `translateX(-210px)`;
+                    content.style.transform = `translateX(-140px)`;
                     activeSwipeId = item;
                 } else {
                     content.style.transform = `translateX(0px)`;
@@ -854,36 +842,6 @@
             activeSwipeId = null;
         }
     };
-
-    window.openMoveModal = function(id) {
-        targetMoveDiaryId = id;
-        const currentDiary = diaries.find(d => d.id === id);
-        if(!currentDiary) return;
-        
-        const list = document.getElementById('move-cat-list');
-        list.innerHTML = categories.map(c => `
-            <button class="sheet-item" style="color:${c.color};" onclick="executeMove('${c.name}')">
-                ${c.name} ${currentDiary.category === c.name ? '✓' : ''}
-            </button>
-        `).join('');
-        document.getElementById('move-overlay').classList.add('show');
-    };
-
-    window.executeMove = async function(newCategoryName) {
-        if(targetMoveDiaryId) {
-            const d = diaries.find(d => d.id === targetMoveDiaryId);
-            if(d) {
-                d.category = newCategoryName;
-                d.dirty = true;
-                await saveDiaries();
-                resetPaginationAndRender();
-            }
-        }
-        document.getElementById('move-overlay').classList.remove('show');
-    };
-    document.getElementById('btn-cancel-move').addEventListener('click', () => {
-        document.getElementById('move-overlay').classList.remove('show');
-    });
 
     async function addDiary(content, category) {
         diaries.unshift({ id: Date.now(), content, category, timestamp: Date.now(), images: currentWriteImages.slice(), dirty: true });
