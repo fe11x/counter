@@ -427,6 +427,13 @@
                 </div>
                 <div id="sync-status" style="font-size: 12px; color: var(--text-second); margin-top: 10px; text-align: center;">配置完成后点击上传或拉取</div>
             </div>
+            <div class="settings-title">通用</div>
+            <div class="settings-section">
+                <div class="settings-row" style="padding: 10px 16px; justify-content: space-between;">
+                    <span>允许滑动删除</span>
+                    <input type="checkbox" id="setting-allow-delete" style="transform: scale(1.2);">
+                </div>
+            </div>
             <div class="settings-title">存储管理</div>
             <div class="settings-section">
                 <button class="sheet-item" id="btn-clear-cache" style="color:var(--text-main)">清理本地图片缓存</button>
@@ -536,6 +543,7 @@
     let selectedWriteCat = '';
     let editingDiaryId = null; // 用于编辑日记时记录ID
     let deletedDirtyWeeks = JSON.parse(localStorage.getItem('wuji_deleted_weeks') || '[]');
+    let allowDelete = localStorage.getItem('write_settings_allow_delete') === 'true';
 
     // 分页状态
     let currentPage = 1;
@@ -689,7 +697,7 @@
                 <div class="swipe-wrapper" data-id="${diary.id}">
                     <div class="swipe-actions">
                         <button class="action-btn action-edit" onclick="editDiary(${diary.id})">改</button>
-                        <button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>
+                        ${allowDelete ? `<button class="action-btn action-delete" onclick="deleteDiary(${diary.id})">删</button>` : ''}
                     </div>
                     <div class="swipe-content diary-card">
                         <div class="card-header">
@@ -730,7 +738,6 @@
     // ==== 左滑手势逻辑 ====
     function bindSwipeEvents() {
         const items = document.querySelectorAll('.swipe-wrapper');
-        const SWIPE_THRESHOLD = -100; // 滑动展开阈值
 
         items.forEach(item => {
             if(item.dataset.bindSwipe) return;
@@ -755,8 +762,9 @@
             item.addEventListener('touchmove', (e) => {
                 if (!isSwiping) return;
                 const deltaX = e.touches[0].clientX - startX;
+                const maxSwipe = allowDelete ? -140 : -70; // 动态最大滑动距离
                 if (deltaX < 0) {
-                    currentX = Math.max(deltaX, -140); // 按钮总宽度 140px
+                    currentX = Math.max(deltaX, maxSwipe);
                     content.style.transform = `translateX(${currentX}px)`;
                 }
             }, {passive: true});
@@ -764,8 +772,10 @@
             item.addEventListener('touchend', () => {
                 isSwiping = false;
                 content.classList.remove('swiping');
+                const maxSwipe = allowDelete ? -140 : -70;
+                const SWIPE_THRESHOLD = maxSwipe / 2;
                 if (currentX < SWIPE_THRESHOLD) {
-                    content.style.transform = `translateX(-140px)`;
+                    content.style.transform = `translateX(${maxSwipe}px)`;
                     activeSwipeId = item;
                 } else {
                     content.style.transform = `translateX(0px)`;
@@ -963,6 +973,16 @@
             };
             reader.readAsText(file);
         });
+
+        const allowDeleteCheckbox = document.getElementById('setting-allow-delete');
+        if (allowDeleteCheckbox) {
+            allowDeleteCheckbox.checked = allowDelete;
+            allowDeleteCheckbox.addEventListener('change', (e) => {
+                allowDelete = e.target.checked;
+                localStorage.setItem('write_settings_allow_delete', allowDelete);
+                resetPaginationAndRender();
+            });
+        }
     }
 
             async function cleanLocalImageCache(keepWeeks = 12) {
