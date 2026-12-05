@@ -1386,9 +1386,17 @@
                 if (!file) {
                     file = gistData.files && gistData.files['wuji_backup.json'];
                 }
-                if (!file || !file.content) throw new Error('在 Gist 中未找到备份文件');
+                if (!file) throw new Error('在 Gist 中未找到备份文件');
+                
+                let fileContent = file.content;
+                if (!fileContent || file.truncated) {
+                    const rawRes = await fetch(file.raw_url);
+                    if (!rawRes.ok) throw new Error('无法拉取备份文件原始数据');
+                    fileContent = await rawRes.text();
+                }
+                if (!fileContent) throw new Error('在 Gist 中未找到备份文件内容');
 
-                const data = JSON.parse(file.content);
+                const data = JSON.parse(fileContent);
                 const newDiaries = data.diaries || [];
                 
                 const localDiariesMap = {};
@@ -1409,12 +1417,18 @@
                 const currentWeekId = getWeekId(Date.now());
                 const prevWeekId = getWeekId(Date.now() - 7 * 86400 * 1000);
                 
-                const fetchWeekImages = (weekId) => {
+                const fetchWeekImages = async (weekId) => {
                     const fileName = `diary_data_${weekId}.json`;
                     const f = gistData.files && gistData.files[fileName];
-                    if (f && f.content) {
+                    if (f) {
                         try {
-                            const weekDiaries = JSON.parse(f.content);
+                            let content = f.content;
+                            if (!content || f.truncated) {
+                                const rawRes = await fetch(f.raw_url);
+                                if (rawRes.ok) content = await rawRes.text();
+                            }
+                            if (!content) return;
+                            const weekDiaries = JSON.parse(content);
                             weekDiaries.forEach(wd => {
                                 if (wd.images && wd.images.length > 0) {
                                     const ld = diaries.find(d => d.id === wd.id);
@@ -1427,8 +1441,8 @@
                     }
                 };
                 
-                fetchWeekImages(currentWeekId);
-                fetchWeekImages(prevWeekId);
+                await fetchWeekImages(currentWeekId);
+                await fetchWeekImages(prevWeekId);
 
                 deletedDirtyWeeks = [];
                 localStorage.removeItem('wuji_deleted_weeks');
@@ -1523,7 +1537,16 @@
             const fileName = `diary_data_${weekId}.json`;
             const file = gistData.files[fileName];
             if (!file) throw new Error('未找到该周图片数据');
-            const weekDiaries = JSON.parse(file.content);
+            
+            let fileContent = file.content;
+            if (!fileContent || file.truncated) {
+                const rawRes = await fetch(file.raw_url);
+                if (!rawRes.ok) throw new Error('无法拉取该周图片原始数据');
+                fileContent = await rawRes.text();
+            }
+            if (!fileContent) throw new Error('该周图片数据内容为空');
+            
+            const weekDiaries = JSON.parse(fileContent);
             const remoteDiary = weekDiaries.find(d => d.id === id);
             if (remoteDiary && remoteDiary.images) {
                 const localDiary = diaries.find(d => d.id === id);

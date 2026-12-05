@@ -1422,9 +1422,17 @@
                 const gistData = await res.json();
                 
                 const file = gistData.files && gistData.files['dictionary_backup.json'];
-                if (!file || !file.content) throw new Error('在 Gist 中未找到词典备份文件');
+                if (!file) throw new Error('在 Gist 中未找到词典备份文件');
 
-                const data = JSON.parse(file.content);
+                let fileContent = file.content;
+                if (!fileContent || file.truncated) {
+                    const rawRes = await fetch(file.raw_url);
+                    if (!rawRes.ok) throw new Error('无法拉取备份文件原始数据');
+                    fileContent = await rawRes.text();
+                }
+                if (!fileContent) throw new Error('在 Gist 中未找到词典备份文件内容');
+
+                const data = JSON.parse(fileContent);
                 historyWords = data.historyWords || [];
                 wordCache = data.wordCache || {};
                 personalNotes = data.personalNotes || {};
