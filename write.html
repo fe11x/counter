@@ -1027,7 +1027,7 @@
     };
 
     async function addDiary(content, category, timestamp) {
-        diaries.unshift({ id: Date.now(), content, category, timestamp: timestamp, images: currentWriteImages.slice(), dirty: true });
+        diaries.unshift({ id: Date.now(), content, category, timestamp: timestamp, images: currentWriteImages.slice(), dirty: true, has_images: currentWriteImages.length > 0 });
         diaries.sort((a, b) => b.timestamp - a.timestamp);
         await saveDiaries();
         currentWriteImages = [];
@@ -1138,6 +1138,7 @@
                     diary.content = val;
                     diary.category = selectedWriteCat;
                     diary.images = currentWriteImages.slice();
+                    diary.has_images = diary.images && diary.images.length > 0;
                     diary.dirty = true;
                     diaries.sort((a, b) => b.timestamp - a.timestamp);
                     await saveDiaries();
