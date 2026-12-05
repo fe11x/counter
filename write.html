@@ -500,6 +500,15 @@
     <img id="viewer-img" src="" alt="Fullscreen">
 </div>
 
+<!-- Reader View -->
+<div class="modal-view" id="reader-view" style="z-index: 300;">
+    <div class="modal-inner" style="background: var(--bg-card); overflow-y: auto; padding: 40px 20px;">
+        <button id="btn-close-reader" style="position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.05); border: none; width: 36px; height: 36px; border-radius: 18px; font-size: 16px; color: var(--text-second); cursor: pointer; z-index: 301;">✕</button>
+        <div id="reader-content" style="font-size: 22px; line-height: 1.8; color: var(--text-main); word-wrap: break-word;"></div>
+        <div id="reader-images" style="display: flex; flex-direction: column; gap: 16px; margin-top: 24px;"></div>
+    </div>
+</div>
+
 <script>
     // ====== 动态生成 PWA Icon & Manifest ======
     function setupAppIconAndManifest() {
@@ -799,7 +808,7 @@
                         <div class="swipe-actions">
                             ${allowDelete ? `<button class="action-btn action-delete" onclick="event.stopPropagation(); deleteDiary(${diary.id})">删</button>` : ''}
                         </div>
-                        <div class="swipe-content diary-card" onclick="editDiary(${diary.id})">
+                        <div class="swipe-content diary-card" data-diary-id="${diary.id}" onclick="handleCardClick(event, this, ${diary.id})">
                             <div class="card-content">${parseFormatting(diary.content)}${imagesHtml}</div>
                         </div>
                     </div>
@@ -833,18 +842,37 @@
             let isSwiping = false;
 
             item.addEventListener('touchstart', (e) => {
-                startX = e.touches[0].clientX;
-                isSwiping = true;
-                content.classList.add('swiping');
-                
-                if (activeSwipeId && activeSwipeId !== item) {
-                    const activeContent = activeSwipeId.querySelector('.swipe-content');
-                    if (activeContent) activeContent.style.transform = `translateX(0px)`;
-                    activeSwipeId = null;
+                if (e.touches.length === 2) {
+                    isSwiping = false;
+                    item.dataset.initialPinchDistance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                } else {
+                    startX = e.touches[0].clientX;
+                    isSwiping = true;
+                    content.classList.add('swiping');
+                    
+                    if (activeSwipeId && activeSwipeId !== item) {
+                        const activeContent = activeSwipeId.querySelector('.swipe-content');
+                        if (activeContent) activeContent.style.transform = `translateX(0px)`;
+                        activeSwipeId = null;
+                    }
                 }
-            }, {passive: true});
+            }, {passive: false});
 
             item.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && item.dataset.initialPinchDistance) {
+                    const currentDistance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    const initialDistance = parseFloat(item.dataset.initialPinchDistance);
+                    if (currentDistance > initialDistance + 40) {
+                        if (e.cancelable) e.preventDefault();
+                        const diaryId = parseInt(content.dataset.diaryId);
+                        if (diaryId && !document.getElementById('reader-view').classList.contains('show')) {
+                            content.dataset.preventClick = 'true';
+                            openReaderView(diaryId);
+                        }
+                    }
+                    return;
+                }
+
                 if (!isSwiping) return;
                 const maxSwipe = allowDelete ? -70 : 0;
                 if (maxSwipe === 0) return;
@@ -853,9 +881,14 @@
                     currentX = Math.max(deltaX, maxSwipe);
                     content.style.transform = `translateX(${currentX}px)`;
                 }
-            }, {passive: true});
+            }, {passive: false});
 
             item.addEventListener('touchend', () => {
+                if (item.dataset.initialPinchDistance) {
+                    delete item.dataset.initialPinchDistance;
+                }
+                
+                if (!isSwiping) return;
                 isSwiping = false;
                 content.classList.remove('swiping');
                 const maxSwipe = allowDelete ? -70 : 0;
@@ -928,6 +961,28 @@
         }
     };
 
+    window.openReaderView = function(id) {
+        const diary = diaries.find(d => d.id === id);
+        if (!diary) return;
+        document.getElementById('reader-content').innerHTML = parseFormatting(diary.content);
+        
+        const imgContainer = document.getElementById('reader-images');
+        if (diary.images && diary.images.length > 0) {
+            imgContainer.innerHTML = diary.images.map(img => `<img src="${img}" style="width: 100%; border-radius: 12px;">`).join('');
+        } else {
+            imgContainer.innerHTML = '';
+        }
+        document.getElementById('reader-view').classList.add('show');
+    };
+
+    window.handleCardClick = function(e, element, id) {
+        if (element.dataset.preventClick === 'true') {
+            element.dataset.preventClick = 'false';
+            return;
+        }
+        editDiary(id);
+    };
+
     window.editDiary = function(id) {
         const diary = diaries.find(d => d.id === id);
         if (!diary) return;
@@ -993,6 +1048,10 @@
     };
 
     function setupEventListeners() {
+        document.getElementById('btn-close-reader').addEventListener('click', () => {
+            document.getElementById('reader-view').classList.remove('show');
+        });
+
         const dateInput = document.getElementById('date-filter-input');
         const btnClearDate = document.getElementById('btn-clear-date');
         
