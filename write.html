@@ -848,6 +848,7 @@
                 } else {
                     startX = e.touches[0].clientX;
                     isSwiping = true;
+                    item.dataset.touchMoved = 'false';
                     content.classList.add('swiping');
                     
                     if (activeSwipeId && activeSwipeId !== item) {
@@ -859,6 +860,7 @@
             }, {passive: false});
 
             item.addEventListener('touchmove', (e) => {
+                item.dataset.touchMoved = 'true';
                 if (e.touches.length === 2 && item.dataset.initialPinchDistance) {
                     const currentDistance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
                     const initialDistance = parseFloat(item.dataset.initialPinchDistance);
@@ -891,6 +893,12 @@
                 if (!isSwiping) return;
                 isSwiping = false;
                 content.classList.remove('swiping');
+
+                if (item.dataset.touchMoved === 'false') {
+                    // Just a tap. Keep current transform state.
+                    return; 
+                }
+
                 const maxSwipe = allowDelete ? -70 : 0;
                 if (maxSwipe === 0) {
                     currentX = 0;
@@ -979,6 +987,14 @@
     window.handleCardClick = function(e, element, id) {
         if (element.dataset.preventClick === 'true') {
             element.dataset.preventClick = 'false';
+            return;
+        }
+        const wrapper = element.closest('.swipe-wrapper');
+        if (activeSwipeId === wrapper) {
+            // Tapped the card while swiped open -> just close it
+            const content = wrapper.querySelector('.swipe-content');
+            if(content) content.style.transform = `translateX(0px)`;
+            activeSwipeId = null;
             return;
         }
         editDiary(id);
