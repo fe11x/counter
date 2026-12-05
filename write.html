@@ -806,7 +806,7 @@
                 <div class="timeline-right">
                     <div class="swipe-wrapper" data-id="${diary.id}">
                         <div class="swipe-actions">
-                            ${allowDelete ? `<button class="action-btn action-delete" onclick="event.stopPropagation(); deleteDiary(${diary.id})">删</button>` : ''}
+                            ${allowDelete ? `<button class="action-btn action-delete" onclick="deleteDiary(event, ${diary.id})">删</button>` : ''}
                         </div>
                         <div class="swipe-content diary-card" data-diary-id="${diary.id}" onclick="handleCardClick(event, this, ${diary.id})">
                             <div class="card-content">${parseFormatting(diary.content)}${imagesHtml}</div>
@@ -945,7 +945,8 @@
     }
     function setWriteCategory(cat) { selectedWriteCat = cat; renderWriteCategories(); }
 
-    window.deleteDiary = async function(id) {
+    window.deleteDiary = async function(e, id) {
+        if (e) { e.stopPropagation(); e.preventDefault(); }
         if(confirm('删除后不可恢复，确定吗？')) {
             const d = diaries.find(d => d.id === id);
             if (d) {
