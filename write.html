@@ -1027,7 +1027,7 @@
     };
 
     async function addDiary(content, category, timestamp) {
-        diaries.unshift({ id: Date.now(), content, category, timestamp: timestamp, images: currentWriteImages.slice(), dirty: true, has_images: currentWriteImages.length > 0 });
+        diaries.unshift({ id: Date.now(), content, category, timestamp: timestamp, updatedAt: Date.now(), images: currentWriteImages.slice(), dirty: true, has_images: currentWriteImages.length > 0 });
         diaries.sort((a, b) => b.timestamp - a.timestamp);
         await saveDiaries();
         currentWriteImages = [];
@@ -1139,6 +1139,7 @@
                     diary.category = selectedWriteCat;
                     diary.images = currentWriteImages.slice();
                     diary.has_images = diary.images && diary.images.length > 0;
+                    diary.updatedAt = Date.now();
                     diary.dirty = true;
                     diaries.sort((a, b) => b.timestamp - a.timestamp);
                     await saveDiaries();
@@ -1323,6 +1324,7 @@
                         content: d.content,
                         category: d.category,
                         timestamp: d.timestamp,
+                        updatedAt: d.updatedAt || d.timestamp,
                         has_images: (d.images && d.images.length > 0) || d.has_images
                     };
                 });
@@ -1405,8 +1407,12 @@
                 
                 diaries = newDiaries.map(nd => {
                     const ld = localDiariesMap[nd.id];
-                    if (ld && ld.images && ld.images.length > 0) {
-                        nd.images = ld.images;
+                    if (ld && ld.images && ld.images.length > 0 && nd.has_images) {
+                        const remoteUpdated = nd.updatedAt || nd.timestamp;
+                        const localUpdated = ld.updatedAt || ld.timestamp;
+                        if (remoteUpdated === localUpdated) {
+                            nd.images = ld.images;
+                        }
                     }
                     return nd;
                 });
@@ -1431,11 +1437,12 @@
                             if (!content) return;
                             const weekDiaries = JSON.parse(content);
                             weekDiaries.forEach(wd => {
-                                if (wd.images && wd.images.length > 0) {
-                                    const ld = diaries.find(d => d.id === wd.id);
-                                    if (ld) {
+                                const ld = diaries.find(d => d.id === wd.id);
+                                if (ld) {
+                                    if (wd.images && wd.images.length > 0) {
                                         ld.images = wd.images;
                                     }
+                                    ld.updatedAt = wd.updatedAt || wd.timestamp;
                                 }
                             });
                         } catch (e) {}
