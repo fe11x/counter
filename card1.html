@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Web Bridge Master</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #006400; color: white; font-family: Arial, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        #level-selector { background: #222; padding: 10px; text-align: center; }
+        #deal-select { max-width: 85%; padding: 5px; font-size: 14px; }
+        #info-bar { background: #333; padding: 10px; text-align: center; font-size: 14px; }
+        #table { flex: 1; display: grid; grid-template-columns: 80px 1fr 80px; grid-template-rows: 1fr 120px 1fr; gap: 10px; padding: 10px; }
+        .hand { display: flex; justify-content: center; align-items: center; }
+        .hand-north { grid-column: 2; grid-row: 1; align-items: flex-start; }
+        .hand-south { grid-column: 2; grid-row: 3; align-items: flex-end; }
+        .hand-west { grid-column: 1; grid-row: 2; flex-direction: column; }
+        .hand-east { grid-column: 3; grid-row: 2; flex-direction: column; }
+        .center-play { grid-column: 2; grid-row: 2; position: relative; background: rgba(0,0,0,0.2); border-radius: 50%; }
+        .card { width: 50px; height: 70px; background: white; border-radius: 5px; color: black; display: flex; justify-content: center; align-items: center; font-size: 20px; font-weight: bold; margin: -15px 2px 0 2px; cursor: pointer; box-shadow: 1px 1px 3px rgba(0,0,0,0.5); border: 1px solid #ccc; user-select: none; }
+        .hand-west .card, .hand-east .card { margin: 2px 0 -40px 0; }
+        .card.red { color: red; }
+        .card.black { color: black; }
+        .card:hover { transform: translateY(-10px); }
+        .card.face-down { background: repeating-linear-gradient(45deg, #606dbc, #606dbc 10px, #465298 10px, #465298 20px); color: transparent; }
+        .played-card { position: absolute; margin: 0; transform: none !important; cursor: default; }
+        #played-N { top: 10px; left: 50%; transform: translateX(-50%) !important; }
+        #played-S { bottom: 10px; left: 50%; transform: translateX(-50%) !important; }
+        #played-W { left: 10px; top: 50%; transform: translateY(-50%) !important; }
+        #played-E { right: 10px; top: 50%; transform: translateY(-50%) !important; }
+    </style>
+</head>
+<body>
+    <div id="level-selector">
+        <select id="deal-select" onchange="loadDeal(this.value)"></select>
+        <button onclick="showHint()">💡 查看思路与答案</button>
+    </div>
+    <div id="info-bar">
+        定约: <span id="contract" style="color:#FFD700;font-weight:bold;"></span> | 
+        已得赢墩: 庄家 <span id="tricks-NS">0</span> - 防守 <span id="tricks-EW">0</span> |
+        状态: <span id="status-msg"></span>
+    </div>
+    <div id="table">
+        <div class="hand hand-north" id="hand-N"></div>
+        <div class="hand hand-west" id="hand-W"></div>
+        <div class="center-play" id="play-area"></div>
+        <div class="hand hand-east" id="hand-E"></div>
+        <div class="hand hand-south" id="hand-S"></div>
+    </div>
+
+    <script>
+        const SUITS = { 'S': '♠', 'H': '♥', 'D': '♦', 'C': '♣' };
+        const SUIT_COLORS = { 'S': 'black', 'H': 'red', 'D': 'red', 'C': 'black' };
+        const RANKS = { 'A':14, 'K':13, 'Q':12, 'J':11, 'T':10, '9':9, '8':8, '7':7, '6':6, '5':5, '4':4, '3':3, '2':2 };
+
+        // 题库：初级 -> 中级 -> 高级 -> 专家级 (完整桥牌框架)
+        const DEALS = [
+            // ================= 初级 1: 基础赢墩与飞牌 =================
+            { difficulty: "初级 1: 基础赢墩与飞牌", title: "单飞 (缺K)", category: "基础飞牌", contract: "4S", declarer: "S", lead: "W", 
+              hands: { 'N': ['SA', 'SQ', 'S2', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['SJ', 'ST', 'S9', 'S8', 'S7', 'S3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C7'], 'W': ['SK', 'S6', 'S5', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S4', 'H8', 'H7', 'H6', 'H5', 'H4', 'H3', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C8'] },
+              analysis: "明手(N)有AQ，你手里有小牌。绝对不能直接出A。正确打法：从手里出小牌，西家出小，明手放Q；西家上K，明手就用A盖吃。K在西家(50%概率)必赢。" },
+            { difficulty: "初级 1: 基础赢墩与飞牌", title: "双飞 (缺K,Q)", category: "基础飞牌", contract: "4S", declarer: "S", lead: "W", 
+              hands: { 'N': ['SA', 'SJ', 'ST', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S9', 'S8', 'S7', 'S3', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SK', 'S6', 'HQ', 'HJ', 'H9', 'H8', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['SQ', 'H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C7', 'C7', 'C6'] },
+              analysis: "联手9张缺K和Q，明手AJ10xx，暗手xxxxx。最佳打法：从手里出小牌，如果西出小牌，明手放10飞牌。只要防守方不连拔KQ，下次进手再出小继续飞。" },
+            { difficulty: "初级 1: 基础赢墩与飞牌", title: "逼出大牌 (树立长套)", category: "树立赢墩", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SK', 'SQ', 'SJ', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['ST', 'S9', 'S8', 'S7', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SA', 'S6', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S3', 'H8', 'H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'CQ', 'C7', 'C7', 'C7', 'C6'] },
+              analysis: "联手有KQJ109但缺A。注定要丢1墩给A，但不能丢第2墩。打法：无论从哪边出牌，只要一直出黑桃逼出防守方的A即可。" },
+
+            // ================= 初级 2: 交通、控制与解封 =================
+            { difficulty: "初级 2: 交通、控制与解封", title: "进手张管理", category: "桥路沟通", contract: "3NT", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'SQ', 'SJ', 'ST', 'H4', 'H3', 'D4', 'D3', 'C4', 'C3', 'C2', 'C5'], 'S': ['S2', 'S3', 'HA', 'HK', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 'W': ['S9', 'S8', 'H9', 'H8', 'H7', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S7', 'S6', 'S5', 'S4', 'HQ', 'HJ', 'HT', 'H6', 'H5', 'DT', 'D9', 'D2', 'C2'] },
+              analysis: "明手的黑桃是 AKQJ10 坚固长套，但明手没有任何其他进手张。正确打法：必须用手里的小黑桃去兑现明手的大黑桃。千万不能早早把手里仅有的两张小黑桃垫掉！" },
+            { difficulty: "初级 2: 交通、控制与解封", title: "基础解封打法", category: "畅通桥路", contract: "3NT", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SJ', 'ST', 'S5', 'S4', 'S3', 'HA', 'H4', 'D4', 'D3', 'C4', 'C3', 'C2'], 'S': ['SK', 'SQ', 'HA', 'HK', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 'W': ['S9', 'S8', 'H9', 'H8', 'H7', 'H5', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S7', 'S6', 'S2', 'HQ', 'HJ', 'HT', 'H6', 'H3', 'DT', 'D9', 'D5', 'D2', 'C5'] },
+              analysis: "你的黑桃是 KQ 对明手的 AJ10xxx。你手里只有两张，而明手没有其他进手大牌。正确打法：必须先拔掉手里的K和Q（解封），否则会阻塞明手长套。" },
+            { difficulty: "初级 2: 交通、控制与解封", title: "无将忍让打法", category: "切断联络", contract: "3NT", declarer: "S", lead: "W",
+              hands: { 'N': ['S4', 'S3', 'S2', 'HA', 'HK', 'HJ', 'HT', 'H9', 'D4', 'D3', 'C4', 'C3', 'C2'], 'S': ['SA', 'S7', 'S5', 'H4', 'H3', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C5'], 'W': ['SK', 'SQ', 'SJ', 'ST', 'S9', 'H8', 'H7', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9'], 'E': ['S8', 'S6', 'H6', 'H5', 'D8', 'DT', 'D9', 'D2', 'C8', 'C7', 'C6', 'DJ', 'D2'] },
+              analysis: "西家首攻黑桃K。你手里只有A双张。如果第一圈赢进，等西家进手就能兑现所有黑桃。正确打法：忍让 (Hold-up)！让西家赢前两圈，第三圈才用A吃，切断东西方联络。" },
+
+            // ================= 中级 1: 概率与安全打法 =================
+            { difficulty: "中级 1: 概率与安全打法", title: "八飞九不飞 (8缺Q)", category: "概率打法", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C5'], 'W': ['SQ', 'ST', 'S8', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S3', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C7', 'C7'] },
+              analysis: "联手8张黑桃缺Q。桥牌经典概率：“八飞九不飞”。8张牌时，外面5张牌3-2分布(68%)大于4-1分布。如果直接砸AK，成功率约33%；而飞牌的成功率是50%。应该先拔A，然后飞Q！" },
+            { difficulty: "中级 1: 概率与安全打法", title: "八飞九不飞 (9缺Q)", category: "概率打法", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'S3', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SQ', 'ST', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S8', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'CQ', 'C7', 'C7', 'C7', 'C6'] },
+              analysis: "联手9张缺Q。这是“九不飞”。外面只有4张牌，某家持双张Q（Qx）的概率，使得直接拔AK砸下Q的成功率略高于飞牌（约52% vs 50%）。正确打法：直接拔A和K。" },
+            { difficulty: "中级 1: 概率与安全打法", title: "未雨绸缪 (防恶劣分布)", category: "安全打法", contract: "6S", declarer: "S", lead: "W", 
+              hands: { 'N': ['SQ', 'S7', 'S5', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'CA', 'C4', 'C3', 'C2'], 'S': ['SA', 'SK', 'S9', 'S8', 'S4', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CK', 'C5', 'C6'], 'W': ['SJ', 'ST', 'S6', 'S3', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S2', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C8', 'C7', 'C7'] },
+              analysis: "6黑桃定约，只怕黑桃4-1恶劣分布。如果你连拔AKQ，遇到西家J1063就会丢一墩。正确打法：第一圈打大牌，第二圈从手里出小黑桃走向明手的Q！如果西家跟小，明手Q赢，还能回手反飞J10。" },
+
+            // ================= 中级 2: 将牌技巧与路线 =================
+            { difficulty: "中级 2: 将牌技巧与路线", title: "交叉将吃 (Crossruff)", category: "做庄路线", contract: "4H", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'S2', 'S3', 'H4', 'H3', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['S4', 'S5', 'HA', 'HK', 'HQ', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 'W': ['SK', 'SQ', 'SJ', 'ST', 'S9', 'H8', 'H7', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S8', 'S7', 'S6', 'H6', 'H5', 'HT', 'H9', 'DT', 'D9', 'D5', 'C8', 'DJ', 'D2'] },
+              analysis: "准备交叉将吃前，有一个铁律：必须先兑现外面的旁门顶张大牌（如拔掉A和K），否则你在将吃时，防守方会垫牌，后面用大牌将吃你！" },
+            { difficulty: "中级 2: 将牌技巧与路线", title: "将吃飞牌 (Ruffing Finesse)", category: "飞牌变种", contract: "6H", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SQ', 'SJ', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['S2', 'H4', 'H3', 'HQ', 'HJ', 'HT', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6'], 'W': ['SK', 'S6', 'S5', 'S4', 'S3', 'H9', 'H8', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S9', 'S8', 'S7', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'C8', 'C7', 'DJ', 'D2'] },
+              analysis: "明手黑桃AQJ，你手里单张。红桃是将牌。正确打法：从明手出Q。如果西家出小，你垫废牌；如果西家上K，你手里就用将牌吃掉，明手的AJ瞬间全大。" },
+            { difficulty: "中级 2: 将牌技巧与路线", title: "树立副牌长套", category: "做庄路线", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'S2', 'HA', 'HK', 'HQ', 'H2', 'H3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['SQ', 'SJ', 'ST', 'S9', 'S8', 'H4', 'H5', 'DA', 'DK', 'DQ', 'CA', 'C6', 'C7'], 'W': ['S7', 'S6', 'S5', 'HT', 'H9', 'H8', 'D8', 'D7', 'D6', 'D5', 'CT', 'C9', 'C8'], 'E': ['S4', 'S3', 'HJ', 'H7', 'H6', 'DT', 'D9', 'D4', 'D3', 'CQ', 'CJ', 'DJ', 'C2'] },
+              analysis: "你必须通过将吃来树立明手的副牌红桃长套。正确路线：打两圈红桃，第三圈红桃用手里将吃。等外面红桃都干了，你再清将，最后过去兑现剩下的红桃。" },
+
+            // ================= 高级: 防御与复杂战术 =================
+            { difficulty: "高级: 防御与复杂战术", title: "危险人物", category: "规避打法", contract: "3NT", declarer: "S", lead: "W", 
+              hands: { 'N': ['S5', 'S4', 'HA', 'HQ', 'HJ', 'HT', 'D4', 'D3', 'D2', 'C5', 'C4', 'C3', 'C2'], 'S': ['SA', 'SK', 'H4', 'H3', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 'W': ['SQ', 'SJ', 'ST', 'S9', 'S8', 'HK', 'H5', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S7', 'S6', 'S3', 'S2', 'H9', 'H8', 'H7', 'H6', 'DT', 'D9', 'D5', 'C8', 'C8'] },
+              analysis: "西家手里有一长串黑桃赢墩，是'危险防守方'。你要飞红桃K，绝不能飞西家的K。正确打法：从明手出HQ飞东家的K。即使东家拿了K，他也没有黑桃可以伤害你。" },
+            { difficulty: "高级: 防御与复杂战术", title: "倒明手 (Dummy Reversal)", category: "打将路线", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SJ', 'ST', 'S2', 'HA', 'H4', 'H3', 'D4', 'D3', 'D2', 'CA', 'CK', 'CQ', 'C2'], 'S': ['SA', 'SK', 'SQ', 'S9', 'S8', 'H2', 'H5', 'DA', 'DK', 'DQ', 'C4', 'C3', 'C5'], 'W': ['S7', 'S6', 'S5', 'HK', 'HQ', 'HJ', 'HT', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT'], 'E': ['S4', 'S3', 'H8', 'H7', 'H6', 'DT', 'D9', 'D5', 'C9', 'C8', 'C7', 'C6', 'DJ'] },
+              analysis: "反其道而行之！利用南家的长将牌去将吃北家的失墩，吃3次后，南家只剩2张将牌，此时明手的J102反而成了“长将牌”，利用明手进手去清掉外面最后的将牌。" },
+            { difficulty: "高级: 防御与复杂战术", title: "防范将牌晋升", category: "安全打法变种", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'SQ', 'S4', 'S3', 'H2', 'H3', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S9', 'S8', 'S7', 'S6', 'S5', 'H4', 'H5', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SJ', 'ST', 'S2', 'HA', 'HK', 'HQ', 'HJ', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['HT', 'H9', 'H8', 'H7', 'H6', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C7', 'DJ', 'D2'] },
+              analysis: "当西家打出你缺门的牌时，即使明手已经没有该花色，也**不要用将牌将吃**！从明手垫掉一张废牌。保留明手强大的将牌实力，防止对手用弱将牌换掉你的强将牌，从而晋升他手里的J10。" },
+            { difficulty: "高级: 防御与复杂战术", title: "输张垫输张 (Loser on Loser)", category: "时机转换", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'S2', 'HA', 'H4', 'H3', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['SQ', 'SJ', 'ST', 'S9', 'S8', 'S7', 'HK', 'H2', 'DA', 'C6', 'C7', 'C8', 'D5'], 'W': ['S6', 'S5', 'S4', 'HQ', 'HJ', 'HT', 'H9', 'DK', 'DQ', 'DJ', 'CA', 'CK', 'CQ'], 'E': ['S3', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D8', 'D7', 'D6', 'CT', 'C9', 'CJ'] },
+              analysis: "防守方连续出某门花色意图耗费你的将牌。此时明手和手里都缺门。正确打法：不要将吃！从明手垫掉一张必输的废牌（输张垫输张）。让对手赢，但他们无法破坏你的将牌控制。" },
+
+            // ================= 专家级: 复杂飞牌、骗招与高级挤牌 (BM2000 Lv4-Lv5) =================
+            { difficulty: "专家级 (顶级特技库)", title: "深飞 (Deep Finesse)", category: "复杂飞牌", contract: "3NT", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SQ', 'S9', 'S5', 'S4', 'HA', 'HK', 'H2', 'D4', 'D3', 'C4', 'C3', 'C2'], 'S': ['S3', 'S2', 'H4', 'H3', 'H5', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 'W': ['SK', 'ST', 'S8', 'HQ', 'HJ', 'HT', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['SJ', 'S7', 'S6', 'H8', 'H7', 'H6', 'DT', 'D9', 'D5', 'D2', 'C8', 'C5', 'DJ'] },
+              analysis: "明手是AQ9xx，手里只有32。你缺K、J、10三个中间张。深飞打法：第一圈从手里出小牌，如果西家出小（比如8），明手不要放Q，必须放9去飞！如果9赢了，回手再出小飞Q。你假定西家有KT8，用9去飞10。" },
+            { difficulty: "专家级 (顶级特技库)", title: "莫顿叉 (Morton's Fork)", category: "骗招与抉择", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'SQ', 'SJ', 'ST', 'H2', 'H3', 'DK', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S9', 'S8', 'S7', 'S6', 'S5', 'HA', 'HK', 'D4', 'D5', 'CA', 'C6', 'C7', 'C5'], 'W': ['S4', 'S3', 'HQ', 'HJ', 'HT', 'H9', 'DA', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S2', 'H8', 'H7', 'H6', 'H5', 'H4', 'DQ', 'DT', 'D9', 'CQ', 'CK', 'C8', 'DJ'] },
+              analysis: "莫顿叉是桥牌最著名的骗招：给防守方一个两难选择。明手方块有K，你手里是小牌。西家有A。你不去飞牌，而是直接从手里打小方块走向明手的K！如果西家直接用A吃，明手的K就成赢墩了；如果西家忍让，明手K赢进，你立刻把手里剩下的方块垫在其他赢墩上，西家的A变成了废纸！" },
+            { difficulty: "专家级 (顶级特技库)", title: "必须飞牌 (Obligatory Finesse)", category: "残局推理", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SK', 'S4', 'S3', 'S2', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SQ', 'S7', 'S6', 'S5', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C5'], 'W': ['ST', 'S9', 'S8', 'HQ', 'HJ', 'HT', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['SA', 'SJ', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C7', 'DJ'] },
+              analysis: "你只有K432对Q765（缺A,J,10,9,8）。第一圈你出小牌，西家跟小，你放Q，东家A吃。下一圈你进手后，继续出小牌。如果西家出小，你必须假定西家当初的1098是双张（已经掉光了），此时明手必须放小牌（2），期待东家的J被迫掉下来！这叫“没有退路时的必须飞牌”。" },
+            { difficulty: "专家级 (顶级特技库)", title: "过路将吃 (Coup en Passant)", category: "终局将牌战", contract: "4S", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'S4', 'S3', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5', 'H3'], 'S': ['SQ', 'SJ', 'S2', 'H4', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7', 'H5'], 'W': ['ST', 'S9', 'S8', 'HA', 'HK', 'HQ', 'HJ', 'HT', 'D8', 'D7', 'D6', 'CJ', 'CT'], 'E': ['S7', 'S6', 'S5', 'H9', 'H8', 'H7', 'H6', 'DT', 'D9', 'D5', 'C9', 'C8', 'DJ'] },
+              analysis: "牌局末端，你手里剩下一张小将牌（比如2），而防守方（西家）恰好剩下一张大将牌（比如8）。你通过出另一门花色，西家如果跟牌，你手里的小将牌就成了赢墩；西家如果用8将吃，你就垫废牌（因为8本来就是他的赢墩）。你的小将牌“绕过”了防守方的大将牌拿到了赢墩。" },
+            { difficulty: "专家级 (顶级特技库)", title: "双重挤牌 (Double Squeeze)", category: "终极挤牌术", contract: "7NT", declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'SQ', 'HA', 'HK', 'H2', 'D2', 'C4', 'C3', 'C2', 'C5', 'D3', 'D4'], 'S': ['S2', 'S3', 'S4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'CJ', 'CT', 'C6'], 'W': ['S9', 'S8', 'S7', 'S6', 'HQ', 'HJ', 'HT', 'H9', 'H8', 'H7', 'D8', 'D7', 'D6'], 'E': ['S5', 'H6', 'H5', 'H4', 'DT', 'D9', 'D5', 'C9', 'C8', 'C7', 'DJ', 'ST', 'SJ'] },
+              analysis: "简单挤牌只挤住一个人。双重挤牌是同时挤住东西两家！你手里有一个双向威胁张，以及分别针对东西两家的单向威胁张。当你拔出最后一张大牌时，西家被迫垫掉某花色的防守，随后东家也被迫垫掉另一花色的防守，最终你的三路副牌全部树立。" }
+        ];
+
+        let hands = {};
+        let currentDealIndex = 0;
+        let currentTrick = {};
+        let trickOrder = [];
+        let turn = 'S'; 
+        let leadSuit = null;
+
+        function initSelect() {
+            const select = document.getElementById('deal-select');
+            let currentOptGroup = null;
+            let currentDiff = "";
+
+            DEALS.forEach((deal, idx) => {
+                if (deal.difficulty !== currentDiff) {
+                    currentDiff = deal.difficulty;
+                    currentOptGroup = document.createElement('optgroup');
+                    currentOptGroup.label = currentDiff;
+                    select.appendChild(currentOptGroup);
+                }
+                let opt = document.createElement('option');
+                opt.value = idx;
+                opt.innerText = `${idx + 1}. [${deal.category}] ${deal.title}`;
+                currentOptGroup.appendChild(opt);
+            });
+        }
+
+        function loadDeal(index) {
+            currentDealIndex = parseInt(index);
+            let deal = DEALS[currentDealIndex];
+            hands = JSON.parse(JSON.stringify(deal.hands)); 
+            document.getElementById('contract').innerText = `${deal.contract} (庄家:${deal.declarer})`;
+            currentTrick = {};
+            trickOrder = [];
+            turn = deal.lead; 
+            document.getElementById('tricks-NS').innerText = '0';
+            document.getElementById('tricks-EW').innerText = '0';
+            document.getElementById('status-msg').innerText = `请 ${turn} 首攻`;
+            renderHands();
+            renderPlayArea();
+            if (turn === 'W' || turn === 'E') {
+                setTimeout(() => playCard(turn, hands[turn][0]), 800); 
+            }
+        }
+
+        function showHint() { alert(DEALS[currentDealIndex].analysis); }
+
+        function renderHands() {
+            ['N', 'S', 'W', 'E'].forEach(pos => {
+                const el = document.getElementById(`hand-${pos}`);
+                el.innerHTML = '';
+                if (!hands[pos]) return;
+                hands[pos].forEach(cardStr => {
+                    let cardEl = document.createElement('div');
+                    cardEl.className = 'card';
+                    if (pos === 'W' || pos === 'E') {
+                        cardEl.classList.add('face-down');
+                    } else {
+                        let suit = cardStr[0];
+                        let rank = cardStr[1];
+                        cardEl.classList.add(SUIT_COLORS[suit]);
+                        cardEl.innerHTML = `${SUITS[suit]}<br>${rank === 'T' ? '10' : rank}`;
+                        cardEl.onclick = () => playCard(pos, cardStr);
+                    }
+                    el.appendChild(cardEl);
+                });
+            });
+        }
+
+        function playCard(pos, cardStr) {
+            if (turn !== pos) {
+                if(pos === 'N' || pos === 'S') alert("还没轮到 " + pos + " 出牌！");
+                return;
+            }
+            let suit = cardStr[0];
+            if (trickOrder.length === 0) {
+                leadSuit = suit;
+            } else if (suit !== leadSuit) {
+                let hasLeadSuit = hands[pos].some(c => c[0] === leadSuit);
+                if (hasLeadSuit) {
+                    if(pos === 'N' || pos === 'S') alert("必须跟出 " + SUITS[leadSuit] + " 花色！");
+                    return;
+                }
+            }
+
+            hands[pos] = hands[pos].filter(c => c !== cardStr);
+            currentTrick[pos] = cardStr;
+            trickOrder.push(pos);
+            
+            renderHands();
+            renderPlayArea();
+
+            if (trickOrder.length === 4) {
+                setTimeout(resolveTrick, 1000);
+            } else {
+                nextTurn();
+            }
+        }
+
+        function renderPlayArea() {
+            const area = document.getElementById('play-area');
+            area.innerHTML = '';
+            for (let pos in currentTrick) {
+                let cardStr = currentTrick[pos];
+                let suit = cardStr[0];
+                let rank = cardStr[1];
+                let cardEl = document.createElement('div');
+                cardEl.className = `card played-card ${SUIT_COLORS[suit]}`;
+                cardEl.id = `played-${pos}`;
+                cardEl.innerHTML = `${SUITS[suit]}<br>${rank === 'T' ? '10' : rank}`;
+                area.appendChild(cardEl);
+            }
+        }
+
+        function nextTurn() {
+            const order = ['N', 'E', 'S', 'W'];
+            turn = order[(order.indexOf(turn) + 1) % 4];
+            document.getElementById('status-msg').innerText = `轮到 ${turn} 出牌`;
+            if (turn === 'W' || turn === 'E') setTimeout(defenderPlay, 500);
+        }
+
+        function defenderPlay() {
+            if (!hands[turn] || hands[turn].length === 0) return;
+            let legalCards = hands[turn];
+            if (leadSuit) {
+                let followCards = hands[turn].filter(c => c[0] === leadSuit);
+                if (followCards.length > 0) legalCards = followCards;
+            }
+            if (legalCards.length > 0) {
+                legalCards.sort((a,b) => RANKS[a[1]] - RANKS[b[1]]);
+                let cardToPlay = legalCards[0]; 
+                playCard(turn, cardToPlay);
+            }
+        }
+
+        function resolveTrick() {
+            let winner = trickOrder[0];
+            let highest = RANKS[currentTrick[winner][1]];
+            for(let i=1; i<4; i++) {
+                let p = trickOrder[i];
+                let c = currentTrick[p];
+                if (c[0] === leadSuit && RANKS[c[1]] > highest) {
+                    winner = p;
+                    highest = RANKS[c[1]];
+                }
+            }
+            document.getElementById('status-msg').innerText = `${winner} 赢得了这一墩`;
+            if (winner === 'N' || winner === 'S') {
+                let ns = document.getElementById('tricks-NS');
+                ns.innerText = parseInt(ns.innerText) + 1;
+            } else {
+                let ew = document.getElementById('tricks-EW');
+                ew.innerText = parseInt(ew.innerText) + 1;
+            }
+
+            currentTrick = {};
+            trickOrder = [];
+            leadSuit = null;
+            turn = winner;
+            renderPlayArea();
+            
+            if (hands['S'].length > 0) {
+                setTimeout(() => {
+                    document.getElementById('status-msg').innerText = `轮到 ${turn} 领出`;
+                    if (turn === 'W' || turn === 'E') setTimeout(defenderPlay, 500);
+                }, 1000);
+            } else {
+                document.getElementById('status-msg').innerText = `牌局结束！`;
+            }
+        }
+
+        window.onload = () => { initSelect(); loadDeal(0); };
+    </script>
+</body>
+</html>
