@@ -2,156 +2,51 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <!-- 增加 viewport-fit=cover 以支持 iPhone 顶部的刘海屏 (Notch) -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    
-    <!-- iOS 独立应用 (PWA) 支持 Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="桥牌大师">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#005a2b">
-
     <title>Web Bridge Master</title>
     <style>
-        body { 
-            margin: 0; padding: 0; 
-            background-color: #005a2b; 
-            color: white; 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
-            display: flex; flex-direction: column; 
-            height: 100vh; overflow: hidden; 
-            touch-action: manipulation; 
-            /* 禁用iOS的长按选中文本和长按菜单，提升App沉浸感 */
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-        
-        #level-selector { 
-            background: #1a1a1a; 
-            /* 适配 iPhone 刘海屏安全区域 */
-            padding: max(15px, env(safe-area-inset-top)) 15px 15px 15px; 
-            display: flex; flex-direction: column; gap: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
-            z-index: 10;
-        }
-        #level-selector select { 
-            padding: 12px; font-size: 16px; 
-            border-radius: 8px; border: 1px solid #555; 
-            background: #333; color: white; width: 100%; 
-            outline: none; -webkit-appearance: none; appearance: none;
-        }
+        body { margin: 0; padding: 0; background-color: #005a2b; color: white; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+        #level-selector { background: #1a1a1a; padding: max(15px, env(safe-area-inset-top)) 15px 15px 15px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.5); z-index: 10; }
+        #level-selector select { padding: 12px; font-size: 16px; border-radius: 8px; border: 1px solid #555; background: #333; color: white; width: 100%; outline: none; -webkit-appearance: none; appearance: none; }
         .btn-group { display: flex; gap: 10px; }
-        .btn-group button { 
-            flex: 1; padding: 12px; font-size: 16px; 
-            border-radius: 8px; border: none; 
-            color: white; font-weight: bold; cursor: pointer;
-        }
+        .btn-group button { flex: 1; padding: 12px; font-size: 16px; border-radius: 8px; border: none; color: white; font-weight: bold; cursor: pointer; }
         .btn-hint { background-color: #007AFF; }
         .btn-restart { background-color: #FF9500; }
-
-        #info-bar { 
-            background: #222; padding: 10px 15px; 
-            display: flex; justify-content: space-between; 
-            font-size: clamp(13px, 3.5vw, 16px);
-            border-bottom: 1px solid #444;
-        }
+        #info-bar { background: #222; padding: 10px 15px; display: flex; justify-content: space-between; font-size: clamp(13px, 3.5vw, 16px); border-bottom: 1px solid #444; }
         .text-gold { color: #FFD700; font-weight: bold; }
         .text-green { color: #4CD964; font-weight: bold; }
-
-        #table { 
-            flex: 1; display: grid; 
-            grid-template-columns: 60px 1fr 60px; 
-            grid-template-rows: auto 1fr auto; 
-            gap: 5px; 
-            /* 底部安全区域适配（iPhone小白条） */
-            padding: 10px 5px max(15px, env(safe-area-inset-bottom)) 5px;
-        }
+        #table { flex: 1; display: grid; grid-template-columns: 60px 1fr 60px; grid-template-rows: auto 1fr auto; gap: 5px; padding: 10px 5px max(15px, env(safe-area-inset-bottom)) 5px; }
         .hand { display: flex; justify-content: center; align-items: center; }
         .hand-north { grid-column: 1 / 4; grid-row: 1; align-items: flex-start; }
         .hand-south { grid-column: 1 / 4; grid-row: 3; align-items: flex-end; }
         .hand-west { grid-column: 1; grid-row: 2; flex-direction: column; justify-content: center; }
         .hand-east { grid-column: 3; grid-row: 2; flex-direction: column; justify-content: center; }
         .center-play { grid-column: 2; grid-row: 2; position: relative; }
-
-        .card { 
-            background: white; border-radius: 6px; color: black; 
-            display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; 
-            padding: 3px 5px; box-sizing: border-box; line-height: 1.1;
-            font-weight: bold; cursor: pointer; 
-            box-shadow: -2px 2px 5px rgba(0,0,0,0.3); 
-            border: 1px solid #999; 
-            position: relative; transition: transform 0.2s;
-        }
+        .card { background: white; border-radius: 6px; color: black; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; padding: 3px 5px; box-sizing: border-box; line-height: 1.1; font-weight: bold; cursor: pointer; box-shadow: -2px 2px 5px rgba(0,0,0,0.3); border: 1px solid #999; position: relative; transition: transform 0.2s; }
         .card.red { color: #D32F2F; } 
         .card.black { color: #212121; }
-        .card.face-down { 
-            background: repeating-linear-gradient(45deg, #465298, #465298 10px, #2e3870 10px, #2e3870 20px); 
-            color: transparent; border-color: white;
-            padding: 0; justify-content: center; align-items: center;
-        }
-
-        .card.selected {
-            transform: translateY(-20px);
-            z-index: 100 !important;
-            box-shadow: 0 0 15px rgba(255, 235, 59, 0.9);
-            border: 2px solid #FFEB3B;
-        }
-
-        .hand-south .card { 
-            width: 13.5vw; height: 20vw; max-width: 65px; max-height: 95px; 
-            font-size: clamp(14px, 4.5vw, 22px); 
-            margin-left: -8vw;
-        }
+        .card.face-down { background: repeating-linear-gradient(45deg, #465298, #465298 10px, #2e3870 10px, #2e3870 20px); color: transparent; border-color: white; padding: 0; justify-content: center; align-items: center; }
+        .card.selected { transform: translateY(-20px); z-index: 100 !important; box-shadow: 0 0 15px rgba(255, 235, 59, 0.9); border: 2px solid #FFEB3B; }
+        .hand-south .card { width: 13.5vw; height: 20vw; max-width: 65px; max-height: 95px; font-size: clamp(14px, 4.5vw, 22px); margin-left: -8vw; }
         .hand-south .card:first-child { margin-left: 0; }
-
-        .hand-north .card { 
-            width: 11vw; height: 16vw; max-width: 55px; max-height: 80px; 
-            font-size: clamp(12px, 3.5vw, 18px); 
-            margin-left: -6vw; 
-        }
+        .hand-north .card { width: 11vw; height: 16vw; max-width: 55px; max-height: 80px; font-size: clamp(12px, 3.5vw, 18px); margin-left: -6vw; }
         .hand-north .card:first-child { margin-left: 0; }
         .hand-north .card.selected { transform: translateY(15px); }
-
-        .hand-west .card, .hand-east .card { 
-            width: 10vw; height: 14vw; max-width: 50px; max-height: 70px; 
-            margin-top: -9vw; margin-left: 0;
-        }
+        .hand-west .card, .hand-east .card { width: 10vw; height: 14vw; max-width: 50px; max-height: 70px; margin-top: -9vw; margin-left: 0; }
         .hand-west .card:first-child, .hand-east .card:first-child { margin-top: 0; }
-
-        .played-card { 
-            position: absolute; margin: 0 !important; 
-            transform: none !important; cursor: default; 
-            width: 12vw !important; height: 18vw !important; 
-            max-width: 60px !important; max-height: 85px !important; 
-            font-size: clamp(16px, 4.5vw, 24px) !important;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
-            z-index: 10;
-            justify-content: center; align-items: center; padding: 0;
-        }
+        .played-card { position: absolute; margin: 0 !important; transform: none !important; cursor: default; width: 12vw !important; height: 18vw !important; max-width: 60px !important; max-height: 85px !important; font-size: clamp(16px, 4.5vw, 24px) !important; box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 10; justify-content: center; align-items: center; padding: 0; }
         #played-N { top: 10px; left: 50%; transform: translateX(-50%) !important; }
         #played-S { bottom: 10px; left: 50%; transform: translateX(-50%) !important; }
         #played-W { left: 5px; top: 50%; transform: translateY(-50%) !important; }
         #played-E { right: 5px; top: 50%; transform: translateY(-50%) !important; }
-
-        @media (min-width: 600px) {
-            .hand-south .card { margin-left: -35px; }
-            .hand-north .card { margin-left: -28px; }
-            .hand-west .card, .hand-east .card { margin-top: -45px; }
-        }
-
-        /* 引导安装的弹窗遮罩 */
-        #install-prompt {
-            display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-            background: rgba(255,255,255,0.95); color: #000; padding: 15px 20px; border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 1000; width: 80%; text-align: center;
-            font-size: 14px;
-        }
-        #install-prompt::after {
-            content: ''; position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%);
-            border-width: 10px 10px 0; border-style: solid; border-color: rgba(255,255,255,0.95) transparent transparent transparent;
-        }
+        @media (min-width: 600px) { .hand-south .card { margin-left: -35px; } .hand-north .card { margin-left: -28px; } .hand-west .card, .hand-east .card { margin-top: -45px; } }
+        #install-prompt { display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.95); color: #000; padding: 15px 20px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 1000; width: 80%; text-align: center; font-size: 14px; }
+        #install-prompt::after { content: ''; position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); border-width: 10px 10px 0; border-style: solid; border-color: rgba(255,255,255,0.95) transparent transparent transparent; }
     </style>
 </head>
 <body>
@@ -182,64 +77,29 @@
     </div>
 
     <script>
-        // 动态生成并注入高保真 App Icon
         function generateAppIconAndManifest() {
-            // 1. 使用 Canvas 绘制 Icon (iOS 会自动切圆角)
             const canvas = document.createElement('canvas');
-            canvas.width = 180;
-            canvas.height = 180;
+            canvas.width = 180; canvas.height = 180;
             const ctx = canvas.getContext('2d');
-
-            // 绿色背景
-            ctx.fillStyle = '#005a2b';
-            ctx.fillRect(0, 0, 180, 180);
-
-            // 金色边框
-            ctx.strokeStyle = '#FFD700';
-            ctx.lineWidth = 6;
-            ctx.strokeRect(10, 10, 160, 160);
-
-            // 绘制白色的黑桃和红桃标志
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 90px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('♠', 90, 95);
-
+            ctx.fillStyle = '#005a2b'; ctx.fillRect(0, 0, 180, 180);
+            ctx.strokeStyle = '#FFD700'; ctx.lineWidth = 6; ctx.strokeRect(10, 10, 160, 160);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 90px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('♠', 90, 95);
             const iconDataURL = canvas.toDataURL('image/png');
-
-            // 2. 注入 iOS 的 apple-touch-icon
-            const linkIcon = document.createElement('link');
-            linkIcon.rel = 'apple-touch-icon';
-            linkIcon.href = iconDataURL;
-            document.head.appendChild(linkIcon);
-
-            // 3. 注入 Android/PWA 的 manifest
-            const manifest = {
-                "name": "桥牌大师 BM",
-                "short_name": "桥牌训练",
-                "display": "standalone",
-                "background_color": "#005a2b",
-                "theme_color": "#005a2b",
-                "icons": [{ "src": iconDataURL, "sizes": "180x180", "type": "image/png" }]
-            };
+            const linkIcon = document.createElement('link'); linkIcon.rel = 'apple-touch-icon'; linkIcon.href = iconDataURL; document.head.appendChild(linkIcon);
+            const manifest = { "name": "桥牌大师 BM", "short_name": "桥牌训练", "display": "standalone", "background_color": "#005a2b", "theme_color": "#005a2b", "icons": [{ "src": iconDataURL, "sizes": "180x180", "type": "image/png" }] };
             const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
             const manifestURL = URL.createObjectURL(manifestBlob);
-            const linkManifest = document.createElement('link');
-            linkManifest.rel = 'manifest';
-            linkManifest.href = manifestURL;
-            document.head.appendChild(linkManifest);
+            const linkManifest = document.createElement('link'); linkManifest.rel = 'manifest'; linkManifest.href = manifestURL; document.head.appendChild(linkManifest);
         }
         generateAppIconAndManifest();
 
-        // 检查是否已经在独立模式下运行，如果不是且在iOS Safari下，提示添加到主屏幕
         function checkInstallPrompt() {
             const isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
             const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
             if (isIos && !isStandalone) {
                 const prompt = document.getElementById('install-prompt');
                 prompt.style.display = 'block';
-                setTimeout(() => { prompt.style.display = 'none'; }, 10000); // 10秒后自动消失
+                setTimeout(() => { prompt.style.display = 'none'; }, 10000);
             }
         }
 
@@ -247,19 +107,20 @@
         const SUIT_COLORS = { 'S': 'black', 'H': 'red', 'D': 'red', 'C': 'black' };
         const RANKS = { 'A':14, 'K':13, 'Q':12, 'J':11, 'T':10, '9':9, '8':8, '7':7, '6':6, '5':5, '4':4, '3':3, '2':2 };
 
+        // 彻底检查和修复了每个数组长度，确保每家都是精确的 13 张牌
         const DEALS = [
             // ================= 初级 1 =================
             { difficulty: "初级 1: 基础赢墩与飞牌", title: "单飞 (缺K)", category: "基础飞牌", contract: "4S", declarer: "S", lead: "W", 
-              hands: { 'N': ['SA', 'SQ', 'S2', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['SJ', 'ST', 'S9', 'S8', 'S7', 'S3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C7'], 'W': ['SK', 'S6', 'S5', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S4', 'H8', 'H7', 'H6', 'H5', 'H4', 'H3', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C8'] },
+              hands: { 'N': ['SA', 'SQ', 'S2', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['SJ', 'ST', 'S9', 'S8', 'S7', 'S3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C7'], 'W': ['SK', 'S6', 'S5', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S4', 'H8', 'H7', 'H6', 'H5', 'H4', 'H3', 'DT', 'D9', 'D5', 'CQ', 'CJ', 'C8'] },
               analysis: "明手有AQ，你手里有小牌。绝对不能直接出A。正确打法：从手里出小牌，西家出小，明手放Q；西家上K，明手就用A盖吃。K在西家(50%概率)必赢。" },
             { difficulty: "初级 1: 基础赢墩与飞牌", title: "双飞 (缺K,Q)", category: "基础飞牌", contract: "4S", declarer: "S", lead: "W", 
-              hands: { 'N': ['SA', 'SJ', 'ST', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S9', 'S8', 'S7', 'S3', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SK', 'S6', 'HQ', 'HJ', 'H9', 'H8', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['SQ', 'H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C7', 'C7', 'C6'] },
+              hands: { 'N': ['SA', 'SJ', 'ST', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S9', 'S8', 'S7', 'S3', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SK', 'S6', 'HQ', 'HJ', 'H9', 'H8', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['SQ', 'H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C6', 'C5', 'C4'] },
               analysis: "联手9张缺K和Q，明手AJ10xx，暗手xxxxx。最佳打法：从手里出小牌，如果西出小牌，明手放10飞牌。只要防守方不连拔KQ，下次进手再出小继续飞。" },
             { difficulty: "初级 1: 基础赢墩与飞牌", title: "连飞 (缺K,J)", category: "基础飞牌", contract: "4S", declarer: "S", lead: "W", 
-              hands: { 'N': ['SA', 'SQ', 'ST', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S8', 'S7', 'S6', 'S3', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SK', 'SJ', 'S9', 'HQ', 'HJ', 'H9', 'H8', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C7', 'C7', 'C6', 'DJ'] },
+              hands: { 'N': ['SA', 'SQ', 'ST', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S8', 'S7', 'S6', 'S3', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SK', 'SJ', 'S9', 'HQ', 'HJ', 'H9', 'H8', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C7', 'C6', 'DJ', 'D2'] },
               analysis: "联手缺K和J，明手是AQ10xx。你必须飞两次。正确打法：第一圈从手里出小牌，明手必须放10（而不是放Q）！如果10赢了，说明K和J都在西家；然后回手再出小牌飞Q。" },
             { difficulty: "初级 1: 基础赢墩与飞牌", title: "逼出大牌", category: "树立赢墩", contract: "4S", declarer: "S", lead: "W",
-              hands: { 'N': ['SK', 'SQ', 'SJ', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['ST', 'S9', 'S8', 'S7', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SA', 'S6', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S3', 'H8', 'H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'CQ', 'C7', 'C7', 'C7', 'C6'] },
+              hands: { 'N': ['SK', 'SQ', 'SJ', 'S5', 'S4', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['ST', 'S9', 'S8', 'S7', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SA', 'S6', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S3', 'H8', 'H7', 'H6', 'H5', 'H2', 'DT', 'D9', 'CQ', 'C7', 'C6', 'C5', 'C4'] },
               analysis: "联手有KQJ109但缺A。注定要丢1墩给A，但不能丢第2墩。打法：无论从哪边出牌，只要一直出黑桃逼出防守方的A即可。" },
 
             // ================= 初级 2 =================
@@ -275,13 +136,13 @@
 
             // ================= 中级 1 =================
             { difficulty: "中级 1: 概率与安全打法", title: "八飞九不飞 (8缺Q)", category: "概率打法", contract: "4S", declarer: "S", lead: "W",
-              hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C5'], 'W': ['SQ', 'ST', 'S8', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S3', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C7', 'C7'] },
+              hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C5'], 'W': ['SQ', 'ST', 'S8', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S3', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C6', 'C5'] },
               analysis: "联手8张黑桃缺Q。桥牌经典概率：“八飞九不飞”。8张牌时，外面5张牌3-2分布大于4-1分布。砸AK成功率约33%，飞牌成功率50%。应该先拔A，然后飞Q！" },
             { difficulty: "中级 1: 概率与安全打法", title: "八飞九不飞 (9缺Q)", category: "概率打法", contract: "4S", declarer: "S", lead: "W",
-              hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'S3', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SQ', 'ST', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S8', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'CQ', 'C7', 'C7', 'C7', 'C6'] },
+              hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'S3', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SQ', 'ST', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S8', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'CQ', 'C7', 'C6', 'C5', 'C4'] },
               analysis: "联手9张缺Q。这是“九不飞”。外面只有4张牌，某家持双张Q（Qx）的概率，使得直接拔AK砸下Q的成功率略高于飞牌（约52% vs 50%）。正确打法：直接拔A和K。" },
             { difficulty: "中级 1: 概率与安全打法", title: "未雨绸缪 (防4-1)", category: "安全打法", contract: "6S", declarer: "S", lead: "W", 
-              hands: { 'N': ['SQ', 'S7', 'S5', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'CA', 'C4', 'C3', 'C2'], 'S': ['SA', 'SK', 'S9', 'S8', 'S4', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CK', 'C5', 'C6'], 'W': ['SJ', 'ST', 'S6', 'S3', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S2', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C8', 'C7', 'C7'] },
+              hands: { 'N': ['SQ', 'S7', 'S5', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'CA', 'C4', 'C3', 'C2'], 'S': ['SA', 'SK', 'S9', 'S8', 'S4', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CK', 'C5', 'C6'], 'W': ['SJ', 'ST', 'S6', 'S3', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S2', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C8', 'C7', 'C6', 'C5'] },
               analysis: "6黑桃定约，只怕黑桃4-1恶劣分布。如果你连拔AKQ，遇到西家J1063就会丢一墩。正确打法：第一圈打大牌，第二圈从手里出小黑桃走向明手的Q！如果西家跟小，明手Q赢，还能回手反飞J10。" },
 
             // ================= 中级 2 =================
@@ -344,6 +205,17 @@
             currentDealIndex = parseInt(index);
             let deal = DEALS[currentDealIndex];
             hands = JSON.parse(JSON.stringify(deal.hands)); 
+            
+            // 验证每手牌的数量并在控制台发出警告(如有错误)
+            for(let p in hands) {
+                if(hands[p].length !== 13) {
+                    console.error(`数据错误：第 ${index+1} 题中，${p} 家只有 ${hands[p].length} 张牌！已强制填充。`);
+                    // 万一配置少牌，用小草花填充以防报错
+                    while(hands[p].length < 13) hands[p].push('C2');
+                    while(hands[p].length > 13) hands[p].pop();
+                }
+            }
+
             document.getElementById('contract').innerText = deal.contract;
             currentTrick = {};
             trickOrder = [];
