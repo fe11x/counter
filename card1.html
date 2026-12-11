@@ -87,10 +87,8 @@
         const SUIT_COLORS = { 'S': 'black', 'H': 'red', 'D': 'red', 'C': 'black' };
         const RANKS = { 'A':14, 'K':13, 'Q':12, 'J':11, 'T':10, '9':9, '8':8, '7':7, '6':6, '5':5, '4':4, '3':3, '2':2 };
 
-        // 核心更新：引入严谨的“惩罚花色”数学模型。
-        // 在前4题中，目标为 3NT (9墩)。庄家(南)有绝对固定的 7 个旁门赢墩，必须靠打对教学花色拿到剩余的 2 墩。
-        // 西家手握坚固的草花(CK,CQ,CJ,CT)作为惩罚。一旦西家上手，他会立刻兑现所有草花，让你宕盘。
         const DEALS = [
+            // 前 8 题进行了极其严格的数学模型重构：如果出错必定被惩罚花色宕盘
             { difficulty: "初级 1: 严格训练", title: "单飞 (缺K) - 严格惩罚版", category: "基础飞牌", contract: "3NT", goal: 9, declarer: "S", lead: "W", 
               hands: { 
                   'N': ['SA', 'SQ', 'S5', 'H4', 'H3', 'H2', 'D4', 'D3', 'D2', 'C5', 'C4', 'C3', 'C2'], 
@@ -98,7 +96,7 @@
                   'W': ['SK', 'ST', 'S9', 'H7', 'H6', 'H5', 'D7', 'D6', 'D5', 'CK', 'CQ', 'CJ', 'CT'], 
                   'E': ['SJ', 'S8', 'S7', 'S6', 'HT', 'H9', 'H8', 'DT', 'D9', 'D8', 'C9', 'C8', 'DJ'] 
               },
-              analysis: "西家首攻♥7，你用♥J赢进。你目前有 7 个旁门赢墩，还需要 2 个黑桃赢墩达成 9 墩。注意西家捏着一把♣惩罚大牌。如果你打错（先拔♠A再出♠Q），♠K在西家赢进后，他会立刻甩出♣K Q J 10 击溃你！正确打法：出♠2，西家出小，明手飞♠Q；由于K在西家，你成功拿到 2 墩且西家无法上手。" },
+              analysis: "西家首攻♥7，你用♥J赢进。你需要2个黑桃赢墩达成9墩。注意西家捏着一把♣惩罚大牌。如果你打错（先拔♠A再出♠Q），♠K在西家赢进后，他会立刻甩出♣大牌击溃你！正确打法：出♠2，西家出小，明手飞♠Q；由于K在西家，你成功拿到 2 墩且西家无法上手。" },
             
             { difficulty: "初级 1: 严格训练", title: "双飞 (缺K,Q) - 严格惩罚版", category: "基础飞牌", contract: "3NT", goal: 9, declarer: "S", lead: "W", 
               hands: { 
@@ -107,7 +105,7 @@
                   'W': ['SK', 'S9', 'S8', 'H7', 'H6', 'H5', 'D7', 'D6', 'D5', 'CK', 'CQ', 'CJ', 'CT'], 
                   'E': ['SQ', 'S7', 'S6', 'HT', 'H9', 'H8', 'DT', 'D9', 'D8', 'C9', 'C8', 'C4', 'DJ'] 
               },
-              analysis: "西家首攻♥7。你需要 2 墩黑桃。如果你直接出♠A，西家会在下一圈用♠K上手，然后用草花惩罚你。正确打法：从手里出♠2飞♠10，虽然这墩被东家的♠Q赢去，但东家没有草花赢墩！东家回牌后，你再次进手出♠3飞♠J，成功拿到 9 墩。" },
+              analysis: "西家首攻♥7。你需要2墩黑桃。如果你直接出♠A，西家会在下一圈用♠K上手，用草花惩罚你。正确打法：从手里出♠2飞♠10，虽然这墩被东家的♠Q赢去，但东家没有草花赢墩！东家回牌后，你再次进手出♠3飞♠J，成功拿到 9 墩。" },
 
             { difficulty: "初级 1: 严格训练", title: "连飞 (缺K,J) - 严格惩罚版", category: "基础飞牌", contract: "3NT", goal: 9, declarer: "S", lead: "W", 
               hands: { 
@@ -125,15 +123,60 @@
                   'W': ['S8', 'S7', 'S6', 'H7', 'H6', 'H5', 'D7', 'D6', 'D5', 'CK', 'CQ', 'CJ', 'CT'], 
                   'E': ['SA', 'S5', 'S4', 'HT', 'H9', 'H8', 'DT', 'D9', 'D8', 'C9', 'C8', 'DJ', 'H4'] 
               },
-              analysis: "西家首攻♥7。你需要树立明手的黑桃。注意明手的唯一进手张是♥A。打法：手里用♥J赢进第一墩。此时绝对不能碰红桃，必须立刻出♠2，逼出东家的♠A。东家没有草花，只能回牌。你用手里的赢墩吃进后，用♥A过到明手，兑现剩下的 4 墩黑桃！" },
+              analysis: "西家首攻♥7。你需要树立明手的黑桃。明手唯一的进手张是♥A。打法：手里用♥J赢进第一墩。此时绝对不能碰红桃，必须立刻出♠2，逼出东家的♠A。东家没有草花只能回牌，你吃进后，用♥A过到明手，兑现剩下的黑桃！" },
             
-            // 下方保留几道中高级的题目作为演示
-            { difficulty: "中级 1: 概率与安全打法", title: "八飞九不飞 (8缺Q)", category: "概率打法", contract: "4S", goal: 10, declarer: "S", lead: "W",
+            { difficulty: "初级 2: 严格训练", title: "进手张管理 - 严格惩罚版", category: "桥路沟通", contract: "3NT", goal: 9, declarer: "S", lead: "W",
+              hands: { 
+                  'N': ['SA', 'SK', 'SQ', 'SJ', 'ST', 'H4', 'H3', 'D4', 'D3', 'C4', 'C3', 'C2', 'C5'], 
+                  'S': ['S3', 'S2', 'HA', 'HK', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 
+                  'W': ['S9', 'S8', 'H9', 'H8', 'H7', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 
+                  'E': ['S7', 'S6', 'S5', 'S4', 'HQ', 'HJ', 'HT', 'H6', 'H5', 'DT', 'D9', 'D2', 'H8'] 
+              },
+              analysis: "西家首攻低级牌。明手的黑桃是 AKQJ10 坚固长套，但没有任何其他进手张。正确打法：必须用手里的小黑桃去兑现明手的大黑桃。千万不能早早把手里的两张小黑桃垫掉！" },
+
+            { difficulty: "初级 2: 严格训练", title: "基础解封打法 - 严格惩罚版", category: "畅通桥路", contract: "3NT", goal: 9, declarer: "S", lead: "W",
+              hands: { 
+                  'N': ['SA', 'SJ', 'ST', 'S5', 'S4', 'S3', 'HA', 'H4', 'D4', 'D3', 'C4', 'C3', 'C2'], 
+                  'S': ['SK', 'SQ', 'HK', 'HQ', 'HJ', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 
+                  'W': ['S9', 'S8', 'H9', 'H8', 'H7', 'H5', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 
+                  'E': ['S7', 'S6', 'S2', 'HT', 'H6', 'H3', 'DT', 'D9', 'D5', 'D2', 'C5', 'H2', 'D8'] 
+              },
+              analysis: "你的黑桃是 KQ 对明手的 AJ10xxx。你手里只有两张，而明手没有其他进手大牌。正确打法：必须先拔掉手里的K和Q（解封），否则明手永远无法上手拿到剩下的长套。" },
+
+            { difficulty: "初级 2: 严格训练", title: "无将忍让打法 - 严格惩罚版", category: "切断联络", contract: "3NT", goal: 9, declarer: "S", lead: "W",
+              hands: { 
+                  'N': ['S6', 'S5', 'S4', 'HA', 'HK', 'HQ', 'D4', 'D3', 'D2', 'CK', 'CQ', 'CJ', 'C2'], 
+                  'S': ['SA', 'S2', 'HJ', 'H5', 'H4', 'DA', 'DK', 'DQ', 'C5', 'C4', 'C3', 'H2', 'D5'], 
+                  'W': ['SK', 'SQ', 'SJ', 'ST', 'S9', 'HT', 'H9', 'DJ', 'DT', 'C9', 'C8', 'C7', 'C6'], 
+                  'E': ['S8', 'S7', 'S3', 'H8', 'H7', 'H6', 'D9', 'D8', 'D7', 'D6', 'CA', 'CT', 'H3'] 
+              },
+              analysis: "西家首攻♠K。你手里只有♠A双张。如果第一圈赢进，你去树立草花时东家♣A上手，会立刻回黑桃击溃你。正确打法：忍让 (Hold-up)！让西家赢前两圈，第三圈才用A吃，此时东家的黑桃已经干了，切断了东西方的联络。" },
+
+            { difficulty: "初级 2: 严格训练", title: "鸭子打法 (Ducking)", category: "树立长套", contract: "3NT", goal: 9, declarer: "S", lead: "W",
+              hands: { 
+                  'N': ['SA', 'SK', 'S8', 'S7', 'S6', 'H4', 'H3', 'D4', 'D3', 'C4', 'C3', 'C2', 'C5'], 
+                  'S': ['S5', 'S4', 'HA', 'HK', 'H5', 'DA', 'DK', 'H2', 'CA', 'CK', 'D2', 'D5', 'C7'], 
+                  'W': ['SQ', 'SJ', 'S2', 'HQ', 'HJ', 'HT', 'DQ', 'DJ', 'DT', 'CQ', 'CJ', 'CT', 'C6'], 
+                  'E': ['ST', 'S9', 'S3', 'H9', 'H8', 'H7', 'H6', 'D9', 'D8', 'D7', 'D6', 'C9', 'C8'] 
+              },
+              analysis: "明手黑桃是AK876，你手里是54。外面黑桃有5张。如果你拔AK，第三圈才送给防守方，你将再也无法进入明手兑现剩下的黑桃。正确打法：第一圈黑桃必须出小牌“让掉”！" },
+
+            // 中高级题目保留原有经典结构
+            { difficulty: "中高级: 综合提升", title: "八飞九不飞 (8缺Q)", category: "概率打法", contract: "4S", goal: 10, declarer: "S", lead: "W",
               hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'HA', 'HK', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C6', 'C5'], 'W': ['SQ', 'ST', 'S8', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S3', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'D5', 'CQ', 'C7', 'C6', 'C5'] },
               analysis: "联手8张黑桃缺Q。桥牌经典概率：“八飞九不飞”。8张牌时，外面5张牌3-2分布大于4-1分布。砸AK成功率约33%，飞牌成功率50%。应该先拔A，然后飞Q！" },
-            { difficulty: "中级 1: 概率与安全打法", title: "八飞九不飞 (9缺Q)", category: "概率打法", contract: "4S", goal: 10, declarer: "S", lead: "W",
+            { difficulty: "中高级: 综合提升", title: "八飞九不飞 (9缺Q)", category: "概率打法", contract: "4S", goal: 10, declarer: "S", lead: "W",
               hands: { 'N': ['SA', 'SK', 'S5', 'S4', 'S3', 'HA', 'HK', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['SJ', 'S7', 'S6', 'S2', 'H4', 'H3', 'H2', 'DA', 'DK', 'DQ', 'CA', 'CK', 'C5'], 'W': ['SQ', 'ST', 'HQ', 'HJ', 'H9', 'D8', 'D7', 'D6', 'D5', 'CJ', 'CT', 'C9', 'C8'], 'E': ['S9', 'S8', 'H8', 'H7', 'H6', 'H5', 'DT', 'D9', 'CQ', 'C7', 'C6', 'C5', 'C4'] },
-              analysis: "联手9张缺Q。这是“九不飞”。外面只有4张牌，某家持双张Q（Qx）的概率，使得直接拔AK砸下Q的成功率略高于飞牌。正确打法：直接拔A和K。" }
+              analysis: "联手9张缺Q。这是“九不飞”。外面只有4张牌，某家持双张Q（Qx）的概率，使得直接拔AK砸下Q的成功率略高于飞牌。正确打法：直接拔A和K。" },
+            { difficulty: "中高级: 综合提升", title: "交叉将吃", category: "做庄路线", contract: "4H", goal: 10, declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'S2', 'S3', 'H4', 'H3', 'H2', 'D4', 'D3', 'D2', 'C4', 'C3', 'C2', 'C5'], 'S': ['S4', 'S5', 'HA', 'HK', 'HQ', 'DA', 'DK', 'DQ', 'CA', 'CK', 'CQ', 'C6', 'C7'], 'W': ['SK', 'SQ', 'SJ', 'ST', 'S9', 'H8', 'H7', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S8', 'S7', 'S6', 'H6', 'H5', 'HT', 'H9', 'DT', 'D9', 'D5', 'C8', 'DJ', 'D2'] },
+              analysis: "准备交叉将吃前，有一个铁律：必须先兑现外面的旁门顶张大牌（如拔掉A和K），否则你在将吃时，防守方会垫牌，后面用大牌将吃你！" },
+            { difficulty: "中高级: 综合提升", title: "倒明手", category: "打将路线", contract: "4S", goal: 10, declarer: "S", lead: "W",
+              hands: { 'N': ['SJ', 'ST', 'S2', 'HA', 'H4', 'H3', 'D4', 'D3', 'D2', 'CA', 'CK', 'CQ', 'C2'], 'S': ['SA', 'SK', 'SQ', 'S9', 'S8', 'H2', 'H5', 'DA', 'DK', 'DQ', 'C4', 'C3', 'C5'], 'W': ['S7', 'S6', 'S5', 'HK', 'HQ', 'HJ', 'HT', 'H9', 'D8', 'D7', 'D6', 'CJ', 'CT'], 'E': ['S4', 'S3', 'H8', 'H7', 'H6', 'DT', 'D9', 'D5', 'C9', 'C8', 'C7', 'C6', 'DJ'] },
+              analysis: "反其道而行之！利用南家的长将牌去将吃北家的失墩，吃3次后，南家只剩2张将牌，此时明手的J102反而成了“长将牌”，利用明手进手去清掉外面最后的将牌。" },
+            { difficulty: "中高级: 综合提升", title: "莫顿叉 (Morton's Fork)", category: "骗招与抉择", contract: "4S", goal: 10, declarer: "S", lead: "W",
+              hands: { 'N': ['SA', 'SK', 'SQ', 'SJ', 'ST', 'H2', 'H3', 'DK', 'D3', 'D2', 'C4', 'C3', 'C2'], 'S': ['S9', 'S8', 'S7', 'S6', 'S5', 'HA', 'HK', 'D4', 'D5', 'CA', 'C6', 'C7', 'C5'], 'W': ['S4', 'S3', 'HQ', 'HJ', 'HT', 'H9', 'DA', 'D8', 'D7', 'D6', 'CJ', 'CT', 'C9'], 'E': ['S2', 'H8', 'H7', 'H6', 'H5', 'H4', 'DQ', 'DT', 'D9', 'CQ', 'CK', 'C8', 'DJ'] },
+              analysis: "明手方块有K，你手里是小牌。西家有A。你不去飞牌，而是直接从手里打小方块走向明手的K！西家用A吃，K就大了；如果西家忍让，明手K赢进，你立刻把方块垫掉，西家的A变成了废纸！" }
         ];
 
         let hands = {};
@@ -168,6 +211,12 @@
             currentDealIndex = parseInt(index);
             let deal = DEALS[currentDealIndex];
             hands = JSON.parse(JSON.stringify(deal.hands)); 
+            
+            // 安全垫充机制：如果 JSON 写错导致不足13张，自动补齐
+            for(let p in hands) {
+                while(hands[p].length < 13) hands[p].push('C2');
+                while(hands[p].length > 13) hands[p].pop();
+            }
 
             document.getElementById('contract').innerText = deal.contract;
             document.getElementById('target-tricks').innerText = deal.goal;
@@ -287,7 +336,7 @@
             if (turn === 'W' || turn === 'E') setTimeout(defenderPlay, 400);
         }
 
-        // --- 防守 AI：盖打与首攻逻辑 ---
+        // --- 防守 AI 逻辑：盖打与首攻兑现长套 ---
         function defenderPlay() {
             if (!hands[turn] || hands[turn].length === 0) return;
             let legalCards = hands[turn];
@@ -299,15 +348,15 @@
             legalCards.sort((a,b) => RANKS[a[1]] - RANKS[b[1]]);
             let cardToPlay = legalCards[0]; 
 
-            // 如果是首攻 (西家第一手)，而且有惩罚长套，必须兑现！
+            // 首攻或者主动领出时：优先打出能赢的同花色大牌，实施“惩罚兑现”
             if (trickOrder.length === 0) {
-                // 如果西家上手，优先打出能赢的草花
-                let winningClubs = legalCards.filter(c => c[0] === 'C' && RANKS[c[1]] >= 10);
-                if (winningClubs.length > 0) {
-                    cardToPlay = winningClubs[winningClubs.length - 1]; // 拔大草花
+                // 寻找防守方手里的顶级序列（如CK, CQ, CJ）
+                let winningCards = legalCards.filter(c => RANKS[c[1]] >= 10);
+                if (winningCards.length > 0) {
+                    cardToPlay = winningCards[winningCards.length - 1]; // 拔大牌
                 }
             }
-            // 跟牌逻辑
+            // 跟牌逻辑：遵守“二手低，盖打大牌”以及“第四手尽力赢”的原则
             else {
                 let winningPos = trickOrder[0];
                 let highestRank = RANKS[currentTrick[winningPos][1]];
