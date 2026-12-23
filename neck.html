@@ -190,6 +190,8 @@
         let mermaidTimeout = null;
         let autoNextOnTimeout = true;
 
+        let loopCounters = {};
+
         // --- 3. DOM 元素 ---
         const viewHome = document.getElementById('view-home');
         const viewEditor = document.getElementById('view-editor');
@@ -260,6 +262,7 @@
             if (view === 'home') {
                 currentWfId = null;
                 workflowData = null;
+                loopCounters = {};
                 btnBack.classList.add('hidden');
                 headerActions.classList.add('hidden');
                 headerTitle.innerHTML = `<svg class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg><span class="truncate">我的健身库</span>`;
@@ -290,6 +293,7 @@
                 document.getElementById('btn-editor').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs sm:text-sm font-bold transition";
                 
                 viewRunner.classList.remove('hidden');
+                loopCounters = {};
                 resetRunner();
 
             } else if (view === 'settings') {
@@ -486,7 +490,8 @@
             graphDef += '  classDef startNode fill:#10b981,stroke:#047857,stroke-width:2px,color:#fff,cursor:pointer;\n';
             graphDef += '  classDef actionNode fill:#eff6ff,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a,rx:8,ry:8,cursor:pointer;\n';
             graphDef += '  classDef condNode fill:#faf5ff,stroke:#a855f7,stroke-width:2px,color:#4c1d95,cursor:pointer;\n';
-            graphDef += '  classDef endNode fill:#ef4444,stroke:#b91c1c,stroke-width:2px,color:#fff,cursor:pointer;\n\n';
+            graphDef += '  classDef endNode fill:#ef4444,stroke:#b91c1c,stroke-width:2px,color:#fff,cursor:pointer;\n';
+            graphDef += '  classDef loopNode fill:#fffbeb,stroke:#f59e0b,stroke-width:2px,color:#92400e,cursor:pointer;\n\n';
 
             if(workflowData.startNode) {
                 graphDef += `  START((开始)):::startNode --> ${workflowData.startNode}\n`;
@@ -512,6 +517,16 @@
                             graphDef += `  ${id} -- "${safeLabel}" --> ${target}\n`;
                         }
                     });
+                } else if (node.type === 'loop') {
+                    graphDef += `  ${id}(("🔁 ${safeName}\\n(${node.loopCount}次)")):::loopNode\n`;
+                    if (node.loopTarget) {
+                        const target1 = node.loopTarget === 'end' ? 'END' : node.loopTarget;
+                        graphDef += `  ${id} -- "循环跳转" --> ${target1}\n`;
+                    }
+                    if (node.next) {
+                        const target2 = node.next === 'end' ? 'END' : node.next;
+                        graphDef += `  ${id} -- "完成跳出" --> ${target2}\n`;
+                    }
                 }
             }
 
@@ -551,7 +566,7 @@
 
         // --- 8. 编辑器数据绑定优化 ---
         window.updateNodeData = function(id, field, value) {
-            if (field === 'duration') {
+            if (field === 'duration' || field === 'loopCount') {
                 workflowData.nodes[id][field] = value === '' ? 0 : (parseInt(value) || 0);
             } else {
                 workflowData.nodes[id][field] = value;
@@ -570,7 +585,7 @@
             if(!workflowData.nodes) return html;
             for (let id in workflowData.nodes) {
                 const n = workflowData.nodes[id];
-                const label = n.type === 'action' ? `[动作] ${n.name}` : `[条件] ${n.question}`;
+                const label = n.type === 'action' ? `[动作] ${n.name}` : n.type === 'condition' ? `[条件] ${n.question}` : `[循环] ${n.name}`;
                 const selected = id === currentNext ? 'selected' : '';
                 html += `<option value="${id}" ${selected}>${escapeHtml(label)}</option>`;
             }
@@ -598,7 +613,8 @@
                 for (let id in workflowData.nodes) {
                     const node = workflowData.nodes[id];
                     if (node.type === 'action') html += renderActionCard(id, node);
-                    else html += renderConditionCard(id, node);
+                    else if (node.type === 'condition') html += renderConditionCard(id, node);
+                    else if (node.type === 'loop') html += renderLoopCard(id, node);
                 }
             }
 
@@ -607,6 +623,7 @@
                 <div class="mt-6 flex space-x-2 sm:space-x-3 sticky bottom-4 z-10">
                     <button onclick="addActionNode()" class="flex-1 bg-blue-50/90 backdrop-blur py-3 border border-blue-200 text-blue-600 font-bold text-xs sm:text-sm rounded-xl hover:bg-blue-100 hover:border-blue-300 transition shadow-md">+ 添加动作</button>
                     <button onclick="addConditionNode()" class="flex-1 bg-purple-50/90 backdrop-blur py-3 border border-purple-200 text-purple-600 font-bold text-xs sm:text-sm rounded-xl hover:bg-purple-100 hover:border-purple-300 transition shadow-md">+ 添加条件</button>
+                    <button onclick="addLoopNode()" class="flex-1 bg-amber-50/90 backdrop-blur py-3 border border-amber-200 text-amber-600 font-bold text-xs sm:text-sm rounded-xl hover:bg-amber-100 hover:border-amber-300 transition shadow-md">+ 添加循环</button>
                 </div>
             `;
             editorContainer.innerHTML = html;
@@ -713,6 +730,45 @@
             `;
         }
 
+        function renderLoopCard(id, node) {
+            return `
+            <div id="card_${id}" class="bg-white border border-amber-100 border-l-4 border-l-amber-500 p-4 sm:p-5 rounded-xl shadow-sm relative group hover:shadow-md transition-all duration-300 transform">
+                <button onclick="deleteNode('${id}')" class="absolute top-3 right-3 sm:top-4 sm:right-4 text-gray-300 hover:text-red-500 transition opacity-100 sm:opacity-0 group-hover:opacity-100" title="删除节点">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+                <div class="flex items-center text-xs text-amber-600 font-bold uppercase tracking-wider mb-4 pr-6">
+                    <div class="bg-amber-100 p-1 sm:p-1.5 rounded mr-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg></div>
+                    循环节点 <span class="ml-2 text-gray-300 font-mono text-[10px] lowercase">${id}</span>
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">节点名称</label>
+                        <input id="input_${id}_name" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:bg-white transition" value="${escapeHtml(node.name)}" oninput="updateNodeData('${id}', 'name', this.value)" onchange="renderEditorUI()">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">循环次数</label>
+                        <input id="input_${id}_loop" type="number" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm text-center focus:ring-2 focus:ring-amber-500 focus:bg-white transition" value="${node.loopCount || 3}" oninput="updateNodeData('${id}', 'loopCount', this.value)">
+                    </div>
+                </div>
+
+                <div class="bg-amber-50/50 p-2 sm:p-3 rounded-lg mb-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 border border-amber-100">
+                    <label class="text-xs font-bold text-amber-700 w-full sm:w-24">↩️ 循环跳转至</label>
+                    <select class="w-full sm:flex-1 border border-amber-200 bg-white p-2 rounded text-sm font-medium focus:ring-amber-500" onchange="workflowData.nodes['${id}'].loopTarget = this.value; renderEditorUI(); triggerEditorSave();">
+                        ${getNextOptionsHtml(node.loopTarget)}
+                    </select>
+                </div>
+                
+                <div class="bg-slate-50 p-2 sm:p-3 rounded-lg flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 border border-slate-100">
+                    <label class="text-xs font-bold text-slate-600 w-full sm:w-24">🏁 结束后走向</label>
+                    <select class="w-full sm:flex-1 border border-slate-200 bg-white p-2 rounded text-sm font-medium focus:ring-blue-500" onchange="workflowData.nodes['${id}'].next = this.value; renderEditorUI(); triggerEditorSave();">
+                        ${getNextOptionsHtml(node.next)}
+                    </select>
+                </div>
+            </div>
+            `;
+        }
+
         window.deleteNode = function(id) {
             if(confirm('确定删除此卡片吗？')) {
                 delete workflowData.nodes[id];
@@ -734,6 +790,15 @@
         window.addConditionNode = function() {
             const id = 'cnd_' + Math.random().toString(36).substr(2, 4);
             workflowData.nodes[id] = { type: 'condition', question: '新问题？', options: [{label: '选项 A', next: 'end'}] };
+            if(!workflowData.startNode) workflowData.startNode = id;
+            renderEditorUI();
+            triggerEditorSave();
+            setTimeout(() => document.querySelector('.w-full.lg\\:w-1\\/2').scrollTop = 9999, 100);
+        };
+
+        window.addLoopNode = function() {
+            const id = 'lop_' + Math.random().toString(36).substr(2, 4);
+            workflowData.nodes[id] = { type: 'loop', name: '循环动作', loopCount: 3, loopTarget: 'end', next: 'end' };
             if(!workflowData.startNode) workflowData.startNode = id;
             renderEditorUI();
             triggerEditorSave();
@@ -809,7 +874,52 @@
 
             const node = workflowData.nodes[currentNodeId];
             if (node.type === 'action') renderActionRunner(node);
-            else renderConditionRunner(node);
+            else if (node.type === 'condition') renderConditionRunner(node);
+            else if (node.type === 'loop') renderLoopRunner(node);
+        }
+
+        function renderLoopRunner(node) {
+            if (loopCounters[currentNodeId] === undefined) {
+                loopCounters[currentNodeId] = 0;
+            }
+            
+            if (loopCounters[currentNodeId] < node.loopCount) {
+                loopCounters[currentNodeId]++;
+                let currentLoop = loopCounters[currentNodeId];
+                
+                runnerContent.innerHTML = `
+                    <div class="mb-5 sm:mb-6 text-amber-500 flex justify-center">
+                        <div class="bg-amber-50 p-4 sm:p-5 rounded-full">
+                            <svg class="w-10 h-10 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </div>
+                    </div>
+                    <div class="text-[10px] sm:text-xs font-bold text-amber-500 uppercase tracking-widest mb-1 sm:mb-2">Loop Sequence</div>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2 text-gray-800">${escapeHtml(node.name)}</h2>
+                    <div class="text-amber-600 font-black text-2xl sm:text-4xl my-8">第 ${currentLoop} <span class="text-lg sm:text-xl text-amber-400">/ ${node.loopCount} 组</span></div>
+                    <button onclick="nextNode('${node.loopTarget}')" class="w-full py-4 sm:py-5 bg-amber-500 hover:bg-amber-600 text-white text-base sm:text-lg font-bold rounded-xl shadow-lg shadow-amber-200 transition">
+                        开始执行
+                    </button>
+                `;
+
+                if (autoNextOnTimeout) {
+                    timeRemaining = 3;
+                    runnerContent.innerHTML += `<div class="mt-6 text-sm font-bold text-gray-400">将在 <span id="loop-countdown" class="text-amber-500">3</span> 秒后自动开始...</div>`;
+                    timerInterval = setInterval(() => {
+                        timeRemaining--;
+                        const display = document.getElementById('loop-countdown');
+                        if(display) display.innerText = timeRemaining;
+                        if(timeRemaining <= 0) {
+                            stopTimer();
+                            nextNode(node.loopTarget);
+                        }
+                    }, 1000);
+                }
+            } else {
+                // 循环结束，重置计数器以便下次可能再次进入该循环节点
+                loopCounters[currentNodeId] = 0;
+                // 直接静默跳转到结束后的下一个节点
+                nextNode(node.next);
+            }
         }
 
         function renderActionRunner(node) {
