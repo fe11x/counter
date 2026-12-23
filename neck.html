@@ -92,7 +92,21 @@
 
         <!-- 视图 C：设置页面 (Gist 同步) -->
         <div id="view-settings" class="w-full max-w-2xl bg-white p-5 sm:p-8 rounded-2xl shadow-xl border border-gray-50 mt-4 hidden mx-auto">
-            <div class="flex items-center justify-between mb-6 sm:mb-8 border-b pb-4">
+            <div class="mb-8">
+                <h2 class="text-xl sm:text-2xl font-black text-gray-800 mb-4">通用偏好</h2>
+                <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div>
+                        <div class="font-bold text-gray-700 text-sm sm:text-base">倒计时结束后自动进入下一步</div>
+                        <div class="text-xs text-gray-500 mt-1">关闭后，动作时间到了需要手动点击才能继续</div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting_auto_next" class="sr-only peer" onchange="toggleAutoNext(this.checked)">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between mb-6 sm:mb-8 border-b border-t pt-8 pb-4 mt-8">
                 <div>
                     <h2 class="text-xl sm:text-2xl font-black text-gray-800">云端同步备份</h2>
                     <p class="text-xs sm:text-sm text-gray-500 mt-1">使用 GitHub Gist 实现多端同步与防丢。</p>
@@ -174,6 +188,7 @@
         let timeRemaining = 0;
         let saveTimeout = null;
         let mermaidTimeout = null;
+        let autoNextOnTimeout = true;
 
         // --- 3. DOM 元素 ---
         const viewHome = document.getElementById('view-home');
@@ -208,6 +223,14 @@
 
             document.getElementById('input_github_token').value = localStorage.getItem('githubToken') || '';
             document.getElementById('input_gist_id').value = localStorage.getItem('githubGistId') || '';
+
+            autoNextOnTimeout = localStorage.getItem('setting_autoNext') !== 'false';
+            document.getElementById('setting_auto_next').checked = autoNextOnTimeout;
+        }
+
+        window.toggleAutoNext = function(val) {
+            autoNextOnTimeout = val;
+            localStorage.setItem('setting_autoNext', val);
         }
 
         function saveAll() {
@@ -819,7 +842,7 @@
                 ${imgHtml}
                 <p class="text-gray-500 min-h-[2rem] whitespace-pre-line text-sm">${escapeHtml(node.description) || ''}</p>
                 ${timerHtml}
-                <button onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 ${node.duration > 0 ? 'bg-white border-2 border-gray-200 text-gray-600 hover:bg-gray-50' : 'bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200'} text-base sm:text-lg font-bold rounded-xl transition">
+                <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 ${node.duration > 0 ? 'bg-white border-2 border-gray-200 text-gray-600 hover:bg-gray-50' : 'bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200'} text-base sm:text-lg font-bold rounded-xl transition">
                     ${node.duration > 0 ? '跳过当前动作' : '✔ 完成，下一步'}
                 </button>
             `;
@@ -836,7 +859,16 @@
 
                     if (timeRemaining <= 0) {
                         stopTimer();
-                        nextNode(node.next);
+                        if (autoNextOnTimeout) {
+                            nextNode(node.next);
+                        } else {
+                            display.innerText = "0";
+                            const btn = document.getElementById('btn-action-next');
+                            if (btn) {
+                                btn.innerHTML = '✔ 时间到，点击进入下一步';
+                                btn.className = "w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition animate-pulse";
+                            }
+                        }
                     }
                 }, 1000);
             }
