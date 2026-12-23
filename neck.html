@@ -45,9 +45,14 @@
                     <h2 class="text-2xl font-black text-gray-800 tracking-tight">所有训练计划</h2>
                     <p class="text-sm text-gray-500 mt-1">选择一个工作流开始执行，或者创建新的计划。</p>
                 </div>
-                <button onclick="createNewWorkflow()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow transition flex items-center">
-                    <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 新建计划
-                </button>
+                <div class="flex space-x-3">
+                    <button onclick="switchView('settings')" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-lg shadow-sm transition flex items-center" title="云端同步设置">
+                        <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> 同步
+                    </button>
+                    <button onclick="createNewWorkflow()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow transition flex items-center">
+                        <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 新建计划
+                    </button>
+                </div>
             </div>
             <div id="home-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- 动态注入首页卡片 -->
@@ -80,6 +85,48 @@
         <div id="view-runner" class="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl text-center border border-gray-50 mt-10 hidden">
             <div id="runner-content" class="fade-enter-active">
                 <!-- 动态内容将注入到这里 -->
+            </div>
+        </div>
+
+        <!-- 视图 C：设置页面 (Gist 同步) -->
+        <div id="view-settings" class="w-full max-w-2xl bg-white p-8 rounded-2xl shadow-xl border border-gray-50 mt-4 hidden mx-auto">
+            <div class="flex items-center justify-between mb-8 border-b pb-4">
+                <div>
+                    <h2 class="text-2xl font-black text-gray-800">云端同步 (GitHub Gist)</h2>
+                    <p class="text-sm text-gray-500 mt-1">将数据备份到个人的 GitHub Gist 中，实现多端同步与防丢。</p>
+                </div>
+                <div class="bg-gray-100 p-3 rounded-full text-gray-600">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
+                </div>
+            </div>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">1. GitHub Personal Access Token</label>
+                    <input id="input_github_token" type="password" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="ghp_xxxxxxxxxxxx">
+                    <p class="text-xs text-gray-500 mt-2">
+                        需要具备 <strong>gist</strong> 权限。Token 仅保存在你的浏览器本地。
+                        <a href="https://github.com/settings/tokens/new?scopes=gist&description=FitnessAppSync" target="_blank" class="text-blue-500 hover:underline">去 GitHub 申请 Token ➔</a>
+                    </p>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">2. Gist ID</label>
+                    <input id="input_gist_id" type="text" class="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="留空则在首次备份时自动创建">
+                    <p class="text-xs text-gray-500 mt-2">如果是为了在新设备上恢复数据，请填入之前备份成功后生成的 Gist ID。</p>
+                </div>
+            </div>
+
+            <div id="sync-status" class="mt-6 text-sm font-bold hidden px-4 py-3 rounded-lg"></div>
+
+            <div class="mt-8 flex flex-col sm:flex-row gap-4">
+                <button onclick="syncToGist()" class="flex-1 bg-gray-800 hover:bg-gray-900 text-white py-3 rounded-xl font-bold transition flex justify-center items-center shadow-md">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    ⬆️ 备份到云端
+                </button>
+                <button onclick="syncFromGist()" class="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 py-3 rounded-xl font-bold transition flex justify-center items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    ⬇️ 从云端恢复覆盖
+                </button>
             </div>
         </div>
 
@@ -130,12 +177,14 @@
         const viewHome = document.getElementById('view-home');
         const viewEditor = document.getElementById('view-editor');
         const viewRunner = document.getElementById('view-runner');
+        const viewSettings = document.getElementById('view-settings');
         const headerActions = document.getElementById('header-actions');
         const btnBack = document.getElementById('btn-back');
         const headerTitle = document.getElementById('header-title');
         const homeGrid = document.getElementById('home-grid');
         const editorContainer = document.getElementById('editor-container');
         const runnerContent = document.getElementById('runner-content');
+        const syncStatus = document.getElementById('sync-status');
 
         function escapeHtml(str) {
             if (!str) return '';
@@ -154,6 +203,9 @@
             if(Object.keys(allWorkflows).length === 0) {
                 allWorkflows = JSON.parse(JSON.stringify(defaultLibrary));
             }
+
+            document.getElementById('input_github_token').value = localStorage.getItem('githubToken') || '';
+            document.getElementById('input_gist_id').value = localStorage.getItem('githubGistId') || '';
         }
 
         function saveAll() {
@@ -178,6 +230,7 @@
             viewEditor.classList.add('hidden');
             viewEditor.classList.remove('flex');
             viewRunner.classList.add('hidden');
+            viewSettings.classList.add('hidden');
             
             if (view === 'home') {
                 currentWfId = null;
@@ -213,6 +266,117 @@
                 
                 viewRunner.classList.remove('hidden');
                 resetRunner();
+
+            } else if (view === 'settings') {
+                btnBack.classList.remove('hidden');
+                headerActions.classList.add('hidden');
+                headerTitle.innerHTML = `<span class="text-gray-500 font-normal">设置：</span> 数据同步`;
+                viewSettings.classList.remove('hidden');
+                syncStatus.classList.add('hidden');
+            }
+        }
+
+        // --- 5.5 GitHub Gist 同步逻辑 ---
+        function showSyncStatus(msg, isError = false) {
+            syncStatus.classList.remove('hidden', 'bg-green-100', 'text-green-700', 'bg-red-100', 'text-red-700');
+            syncStatus.classList.add(isError ? 'bg-red-100' : 'bg-green-100');
+            syncStatus.classList.add(isError ? 'text-red-700' : 'text-green-700');
+            syncStatus.innerText = msg;
+        }
+
+        async function syncToGist() {
+            const token = document.getElementById('input_github_token').value.trim();
+            let gistId = document.getElementById('input_gist_id').value.trim();
+            
+            if (!token) {
+                showSyncStatus('❌ 请先输入 GitHub Token', true);
+                return;
+            }
+
+            showSyncStatus('⏳ 正在上传备份到 GitHub...');
+            
+            const payload = {
+                description: "Fitness App Workflows Backup",
+                public: false,
+                files: {
+                    "fitness_workflows.json": { content: JSON.stringify(allWorkflows, null, 2) }
+                }
+            };
+
+            try {
+                let url = 'https://api.github.com/gists';
+                let method = 'POST';
+                if (gistId) {
+                    url += '/' + gistId;
+                    method = 'PATCH';
+                }
+
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'API 请求失败');
+                }
+                
+                const resData = await res.json();
+                
+                if (!gistId) {
+                    gistId = resData.id;
+                    document.getElementById('input_gist_id').value = gistId;
+                }
+                
+                localStorage.setItem('githubToken', token);
+                localStorage.setItem('githubGistId', gistId);
+                showSyncStatus(`✅ 备份成功！请妥善保存你的 Gist ID: ${gistId}`);
+            } catch (e) {
+                showSyncStatus(`❌ 上传失败: ${e.message}`, true);
+            }
+        }
+
+        async function syncFromGist() {
+            const token = document.getElementById('input_github_token').value.trim();
+            const gistId = document.getElementById('input_gist_id').value.trim();
+            
+            if (!gistId) {
+                showSyncStatus('❌ 请先输入 Gist ID', true);
+                return;
+            }
+
+            showSyncStatus('⏳ 正在从 GitHub 下载数据...');
+
+            try {
+                const headers = { 'Accept': 'application/vnd.github.v3+json' };
+                if (token) headers['Authorization'] = `token ${token}`;
+
+                const res = await fetch(`https://api.github.com/gists/${gistId}`, { headers });
+                
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.message || 'API 请求失败，请检查 Gist ID 是否正确');
+                }
+                
+                const resData = await res.json();
+                const fileObj = resData.files['fitness_workflows.json'];
+                if (!fileObj) throw new Error('未在 Gist 中找到 fitness_workflows.json 文件');
+                
+                allWorkflows = JSON.parse(fileObj.content);
+                saveAll();
+                
+                localStorage.setItem('githubToken', token);
+                localStorage.setItem('githubGistId', gistId);
+                
+                showSyncStatus('✅ 恢复成功！本地数据已更新。');
+                setTimeout(() => switchView('home'), 1500);
+            } catch (e) {
+                showSyncStatus(`❌ 恢复失败: ${e.message}`, true);
             }
         }
 
@@ -328,10 +492,7 @@
 
             graphDef += `  END(((结束))):::endNode\n`;
 
-            // 追加点击交互支持
             for (let id in workflowData.nodes) {
-                // Mermaid 在最新的安全策略中，直接调用全局函数需要在渲染时明确启用允许回调，并且绑定方式有细微差别
-                // 使用原生的 href = "javascript:..." 方式兼容性最好
                 graphDef += `  click ${id} href "javascript:window.focusNode('${id}')" "点击聚焦到此卡片"\n`;
             }
 
@@ -345,28 +506,17 @@
             }
         }
 
-        // --- 全局节点聚焦函数 (供 Mermaid 图表点击回调) ---
         window.focusNode = function(nodeId) {
             const card = document.getElementById('card_' + nodeId);
             if (card) {
-                // 1. 平滑滚动到卡片位置
                 card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                
-                // 2. 移除旧的特效类（防止多次快速点击导致动画冲突）
                 card.classList.remove('ring-4', 'ring-yellow-400', 'shadow-2xl', 'scale-[1.02]');
-                
-                // 3. 强制重绘，重新触发动画
                 void card.offsetWidth;
-                
-                // 4. 添加高亮、发光、轻微放大特效
                 card.classList.add('ring-4', 'ring-yellow-400', 'shadow-2xl', 'scale-[1.02]');
-                
-                // 5. 1.5秒后自动移除特效
                 setTimeout(() => {
                     card.classList.remove('ring-4', 'ring-yellow-400', 'shadow-2xl', 'scale-[1.02]');
                 }, 1500);
 
-                // 6. 自动将输入光标聚焦到该卡片的第一个输入框 (名称/问题)
                 const firstInput = card.querySelector('input');
                 if (firstInput) {
                     firstInput.focus();
