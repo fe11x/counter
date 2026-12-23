@@ -104,6 +104,16 @@
                         <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                     </label>
                 </div>
+                <div class="mt-4 flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div>
+                        <div class="font-bold text-gray-700 text-sm sm:text-base">自动跳转间隔时间</div>
+                        <div class="text-xs text-gray-500 mt-1">动作倒计时结束后，休息等待几秒再进入下一个动作</div>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="number" id="setting_auto_interval" class="w-16 border border-gray-300 rounded text-center py-1.5 px-2 focus:ring-blue-500 font-bold" min="0" max="60" oninput="updateAutoInterval(this.value)">
+                        <span class="ml-2 text-sm text-gray-600 font-bold">秒</span>
+                    </div>
+                </div>
             </div>
 
             <div class="flex items-center justify-between mb-6 sm:mb-8 border-b border-t pt-8 pb-4 mt-8">
@@ -189,8 +199,7 @@
         let saveTimeout = null;
         let mermaidTimeout = null;
         let autoNextOnTimeout = true;
-
-        let loopCounters = {};
+        let autoNextInterval = 3;
 
         // --- 3. DOM 元素 ---
         const viewHome = document.getElementById('view-home');
@@ -228,11 +237,21 @@
 
             autoNextOnTimeout = localStorage.getItem('setting_autoNext') !== 'false';
             document.getElementById('setting_auto_next').checked = autoNextOnTimeout;
+            
+            autoNextInterval = parseInt(localStorage.getItem('setting_autoInterval'));
+            if (isNaN(autoNextInterval)) autoNextInterval = 3;
+            const intInput = document.getElementById('setting_auto_interval');
+            if(intInput) intInput.value = autoNextInterval;
         }
 
         window.toggleAutoNext = function(val) {
             autoNextOnTimeout = val;
             localStorage.setItem('setting_autoNext', val);
+        }
+
+        window.updateAutoInterval = function(val) {
+            autoNextInterval = parseInt(val) || 0;
+            localStorage.setItem('setting_autoInterval', autoNextInterval);
         }
 
         function saveAll() {
@@ -371,6 +390,8 @@
         }
 
         async function syncFromGist() {
+            if (!confirm('【警告】此操作将使用云端数据覆盖你本地的所有计划！\n当前未备份的修改将会丢失。\n是否确认恢复？')) return;
+
             const token = document.getElementById('input_github_token').value.trim();
             const gistId = document.getElementById('input_gist_id').value.trim();
             
@@ -902,8 +923,8 @@
                 `;
 
                 if (autoNextOnTimeout) {
-                    timeRemaining = 3;
-                    runnerContent.innerHTML += `<div class="mt-6 text-sm font-bold text-gray-400">将在 <span id="loop-countdown" class="text-amber-500">3</span> 秒后自动开始...</div>`;
+                    timeRemaining = autoNextInterval > 0 ? autoNextInterval : 2;
+                    runnerContent.innerHTML += `<div class="mt-6 text-sm font-bold text-gray-400">将在 <span id="loop-countdown" class="text-amber-500">${timeRemaining}</span> 秒后自动开始...</div>`;
                     timerInterval = setInterval(() => {
                         timeRemaining--;
                         const display = document.getElementById('loop-countdown');
@@ -932,6 +953,16 @@
                 `;
             }
 
+            let descHtml = '';
+            if (node.description) {
+                descHtml = `
+                    <div class="bg-gray-50 border border-gray-100 rounded-xl p-3 sm:p-4 mb-3 sm:mb-4 text-left cursor-pointer transition-all hover:bg-gray-100" onclick="const p = this.querySelector('p'); p.classList.toggle('line-clamp-2'); const s = this.querySelector('.more-text'); if(s) s.classList.toggle('hidden');">
+                        <p class="text-gray-600 text-sm whitespace-pre-line line-clamp-2 transition-all duration-300 leading-relaxed">${escapeHtml(node.description)}</p>
+                        ${node.description.length > 35 ? `<div class="more-text text-center mt-2 pt-2 border-t border-gray-200"><span class="text-blue-500 text-xs font-bold">点击展开 / 收起全文 ▾</span></div>` : ''}
+                    </div>
+                `;
+            }
+
             let timerHtml = '';
             if (node.duration > 0) {
                 timeRemaining = node.duration;
@@ -950,7 +981,7 @@
                 <div class="text-[10px] sm:text-xs font-bold text-blue-500 uppercase tracking-widest mb-1 sm:mb-2">Current Action</div>
                 <h2 class="text-2xl sm:text-3xl font-black mb-3 sm:mb-4 text-gray-800 leading-tight">${escapeHtml(node.name)}</h2>
                 ${imgHtml}
-                <p class="text-gray-500 min-h-[2rem] whitespace-pre-line text-sm">${escapeHtml(node.description) || ''}</p>
+                ${descHtml}
                 ${timerHtml}
                 <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 ${node.duration > 0 ? 'bg-white border-2 border-gray-200 text-gray-600 hover:bg-gray-50' : 'bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200'} text-base sm:text-lg font-bold rounded-xl transition">
                     ${node.duration > 0 ? '跳过当前动作' : '✔ 完成，下一步'}
@@ -970,7 +1001,25 @@
                     if (timeRemaining <= 0) {
                         stopTimer();
                         if (autoNextOnTimeout) {
-                            nextNode(node.next);
+                            if (autoNextInterval > 0) {
+                                display.innerText = "0";
+                                const btn = document.getElementById('btn-action-next');
+                                let rest = autoNextInterval;
+                                if (btn) {
+                                    btn.innerHTML = '休息中... ' + rest + ' 秒后继续';
+                                    btn.className = "w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-blue-100 text-blue-600 text-base sm:text-lg font-bold rounded-xl transition";
+                                }
+                                timerInterval = setInterval(() => {
+                                    rest--;
+                                    if (btn) btn.innerHTML = '休息中... ' + rest + ' 秒后继续';
+                                    if (rest <= 0) {
+                                        stopTimer();
+                                        nextNode(node.next);
+                                    }
+                                }, 1000);
+                            } else {
+                                nextNode(node.next);
+                            }
                         } else {
                             display.innerText = "0";
                             const btn = document.getElementById('btn-action-next');
