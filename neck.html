@@ -86,10 +86,9 @@
     </main>
 
     <script>
-        mermaid.initialize({ startOnLoad: false, theme: 'base', themeVariables: { primaryColor: '#eff6ff', primaryTextColor: '#1e3a8a', primaryBorderColor: '#bfdbfe', lineColor: '#94a3b8', secondaryColor: '#faf5ff', tertiaryColor: '#fff' } });
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', theme: 'base', themeVariables: { primaryColor: '#eff6ff', primaryTextColor: '#1e3a8a', primaryBorderColor: '#bfdbfe', lineColor: '#94a3b8', secondaryColor: '#faf5ff', tertiaryColor: '#fff' } });
 
         // --- 1. 数据结构设计 ---
-        // 现在是一个包含多个工作流的对象库
         const defaultLibrary = {
             "wf_neck": {
                 name: "颈部放松与修复",
@@ -97,7 +96,7 @@
                     "startNode": "check_status",
                     "nodes": {
                         "check_status": { "type": "condition", "question": "现在的感觉如何？", "options": [ { "label": "非常僵硬", "next": "gentle_stretch" }, { "label": "日常活动", "next": "warmup_rotate" } ] },
-                        "gentle_stretch": { "type": "action", "name": "静态拉伸", "description": "缓慢低头至下巴触碰锁骨，保持15秒。", "duration": 30, "next": "side_stretch" },
+                        "gentle_stretch": { "type": "action", "name": "静态拉伸", "description": "缓慢低头至下巴触碰锁骨，保持15秒。", "duration": 30, "imageUrl": "", "next": "side_stretch" },
                         "warmup_rotate": { "type": "action", "name": "动态热身", "description": "顺时针转动颈部3圈。", "duration": 40, "next": "side_stretch" },
                         "side_stretch": { "type": "action", "name": "侧向拉伸", "description": "右手从头顶绕过摸左耳，将头部向右侧轻拉。", "duration": 30, "next": "isometric_check" },
                         "isometric_check": { "type": "condition", "question": "需要力量强化吗？", "options": [ { "label": "需要 (推荐)", "next": "isometric_hold" }, { "label": "够了结束", "next": "end" } ] },
@@ -110,7 +109,7 @@
                 data: {
                     "startNode": "plank",
                     "nodes": {
-                        "plank": { "type": "action", "name": "平板支撑", "description": "收紧核心，背部挺直。", "duration": 60, "next": "crunch" },
+                        "plank": { "type": "action", "name": "平板支撑", "description": "收紧核心，背部挺直。", "duration": 60, "imageUrl": "https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=400&q=80", "next": "crunch" },
                         "crunch": { "type": "action", "name": "卷腹", "description": "手放耳旁，用腹部发力起身。", "duration": 45, "next": "end" }
                     }
                 }
@@ -119,8 +118,8 @@
 
         // --- 2. 全局状态 ---
         let allWorkflows = {};
-        let currentWfId = null;  // 当前选中的工作流 ID
-        let workflowData = null; // 指向 currentWfId 的 data 部分的快捷引用
+        let currentWfId = null; 
+        let workflowData = null; 
         let currentNodeId = null;
         let timerInterval = null;
         let timeRemaining = 0;
@@ -152,7 +151,6 @@
             } else {
                 allWorkflows = JSON.parse(JSON.stringify(defaultLibrary));
             }
-            // 如果库空了，给个默认的
             if(Object.keys(allWorkflows).length === 0) {
                 allWorkflows = JSON.parse(JSON.stringify(defaultLibrary));
             }
@@ -176,7 +174,6 @@
         // --- 5. 视图路由 ---
         function switchView(view) {
             stopTimer();
-            // 重置所有显示状态
             viewHome.classList.add('hidden');
             viewEditor.classList.add('hidden');
             viewEditor.classList.remove('flex');
@@ -271,7 +268,7 @@
                 }
             };
             saveAll();
-            openEditor(id); // 创建后直接进入编辑模式
+            openEditor(id);
         }
 
         window.deleteWorkflow = function(id) {
@@ -297,10 +294,10 @@
             
             const container = document.getElementById('mermaid-container');
             let graphDef = 'flowchart TD\n';
-            graphDef += '  classDef startNode fill:#10b981,stroke:#047857,stroke-width:2px,color:#fff;\n';
-            graphDef += '  classDef actionNode fill:#eff6ff,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a,rx:8,ry:8;\n';
-            graphDef += '  classDef condNode fill:#faf5ff,stroke:#a855f7,stroke-width:2px,color:#4c1d95;\n';
-            graphDef += '  classDef endNode fill:#ef4444,stroke:#b91c1c,stroke-width:2px,color:#fff;\n\n';
+            graphDef += '  classDef startNode fill:#10b981,stroke:#047857,stroke-width:2px,color:#fff,cursor:pointer;\n';
+            graphDef += '  classDef actionNode fill:#eff6ff,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a,rx:8,ry:8,cursor:pointer;\n';
+            graphDef += '  classDef condNode fill:#faf5ff,stroke:#a855f7,stroke-width:2px,color:#4c1d95,cursor:pointer;\n';
+            graphDef += '  classDef endNode fill:#ef4444,stroke:#b91c1c,stroke-width:2px,color:#fff,cursor:pointer;\n\n';
 
             if(workflowData.startNode) {
                 graphDef += `  START((开始)):::startNode --> ${workflowData.startNode}\n`;
@@ -331,6 +328,13 @@
 
             graphDef += `  END(((结束))):::endNode\n`;
 
+            // 追加点击交互支持
+            for (let id in workflowData.nodes) {
+                // Mermaid 在最新的安全策略中，直接调用全局函数需要在渲染时明确启用允许回调，并且绑定方式有细微差别
+                // 使用原生的 href = "javascript:..." 方式兼容性最好
+                graphDef += `  click ${id} href "javascript:window.focusNode('${id}')" "点击聚焦到此卡片"\n`;
+            }
+
             try {
                 container.removeAttribute('data-processed');
                 const { svg } = await mermaid.render('mermaid-graph-' + Date.now(), graphDef);
@@ -340,6 +344,35 @@
                 container.innerHTML = `<div class="text-red-500 text-sm">绘图失败，请检查连线逻辑</div>`;
             }
         }
+
+        // --- 全局节点聚焦函数 (供 Mermaid 图表点击回调) ---
+        window.focusNode = function(nodeId) {
+            const card = document.getElementById('card_' + nodeId);
+            if (card) {
+                // 1. 平滑滚动到卡片位置
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                
+                // 2. 移除旧的特效类（防止多次快速点击导致动画冲突）
+                card.classList.remove('ring-4', 'ring-yellow-400', 'shadow-2xl', 'scale-[1.02]');
+                
+                // 3. 强制重绘，重新触发动画
+                void card.offsetWidth;
+                
+                // 4. 添加高亮、发光、轻微放大特效
+                card.classList.add('ring-4', 'ring-yellow-400', 'shadow-2xl', 'scale-[1.02]');
+                
+                // 5. 1.5秒后自动移除特效
+                setTimeout(() => {
+                    card.classList.remove('ring-4', 'ring-yellow-400', 'shadow-2xl', 'scale-[1.02]');
+                }, 1500);
+
+                // 6. 自动将输入光标聚焦到该卡片的第一个输入框 (名称/问题)
+                const firstInput = card.querySelector('input');
+                if (firstInput) {
+                    firstInput.focus();
+                }
+            }
+        };
 
         // --- 8. 编辑器数据绑定优化 ---
         window.updateNodeData = function(id, field, value) {
@@ -417,7 +450,7 @@
 
         function renderActionCard(id, node) {
             return `
-            <div class="bg-white border border-blue-100 border-l-4 border-l-blue-500 p-5 rounded-xl shadow-sm relative group hover:shadow-md transition">
+            <div id="card_${id}" class="bg-white border border-blue-100 border-l-4 border-l-blue-500 p-5 rounded-xl shadow-sm relative group hover:shadow-md transition-all duration-300 transform">
                 <button onclick="deleteNode('${id}')" class="absolute top-4 right-4 text-gray-300 hover:text-red-500 transition" title="删除节点">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                 </button>
@@ -437,9 +470,17 @@
                     </div>
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-3">
                     <label class="block text-xs font-bold text-gray-600 mb-1">执行要领/描述</label>
                     <textarea id="input_${id}_desc" class="w-full border border-gray-200 bg-gray-50 p-2.5 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition" rows="1" oninput="updateNodeData('${id}', 'description', this.value)">${escapeHtml(node.description)}</textarea>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-gray-600 mb-1">🖼 动作演示图链接 (可选，支持 GIF 动图)</label>
+                    <div class="flex items-center space-x-3">
+                        <input id="input_${id}_img" class="flex-1 border border-gray-200 bg-gray-50 p-2.5 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition" value="${escapeHtml(node.imageUrl || '')}" placeholder="粘贴图片网址，如 https://..." oninput="updateNodeData('${id}', 'imageUrl', this.value)" onchange="renderEditorUI()">
+                        ${node.imageUrl ? `<img src="${escapeHtml(node.imageUrl)}" class="w-10 h-10 object-cover rounded shadow-sm border border-gray-200 bg-white" onerror="this.style.display='none'">` : ''}
+                    </div>
                 </div>
                 
                 <div class="bg-slate-50 p-3 rounded-lg flex items-center">
@@ -470,7 +511,7 @@
             });
 
             return `
-            <div class="bg-white border border-purple-100 border-l-4 border-l-purple-500 p-5 rounded-xl shadow-sm relative group hover:shadow-md transition">
+            <div id="card_${id}" class="bg-white border border-purple-100 border-l-4 border-l-purple-500 p-5 rounded-xl shadow-sm relative group hover:shadow-md transition-all duration-300 transform">
                 <button onclick="deleteNode('${id}')" class="absolute top-4 right-4 text-gray-300 hover:text-red-500 transition" title="删除节点">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                 </button>
@@ -506,7 +547,7 @@
 
         window.addActionNode = function() {
             const id = 'act_' + Math.random().toString(36).substr(2, 4);
-            workflowData.nodes[id] = { type: 'action', name: '新动作', description: '', duration: 15, next: 'end' };
+            workflowData.nodes[id] = { type: 'action', name: '新动作', description: '', duration: 15, imageUrl: '', next: 'end' };
             if(!workflowData.startNode) workflowData.startNode = id;
             renderEditorUI();
             triggerEditorSave();
@@ -595,15 +636,25 @@
         }
 
         function renderActionRunner(node) {
+            // 构造图片 HTML
+            let imgHtml = '';
+            if (node.imageUrl) {
+                imgHtml = `
+                    <div class="w-full flex justify-center mb-5 mt-2">
+                        <img src="${escapeHtml(node.imageUrl)}" alt="动作演示" class="rounded-xl shadow-md max-h-56 w-full object-cover sm:object-contain bg-gray-50 border border-gray-100" onerror="this.onerror=null; this.outerHTML='<div class=\\'text-xs text-red-400 p-3 border border-red-200 rounded-lg bg-red-50 w-full\\'>图库链接失效或无法加载，请检查地址是否正确</div>';">
+                    </div>
+                `;
+            }
+
             let timerHtml = '';
             if (node.duration > 0) {
                 timeRemaining = node.duration;
                 timerHtml = `
-                    <div class="my-8 bg-blue-50 p-6 rounded-2xl border border-blue-100">
-                        <div class="text-6xl font-mono font-black text-blue-600 tracking-tighter" id="timer-display">${timeRemaining}</div>
-                        <div class="text-sm font-bold text-blue-300 mb-4">SECONDS</div>
-                        <div class="w-full bg-blue-200/50 rounded-full h-3 overflow-hidden shadow-inner">
-                            <div class="bg-gradient-to-r from-blue-500 to-indigo-500 h-3 rounded-full transition-all duration-1000 ease-linear" id="timer-bar" style="width: 100%"></div>
+                    <div class="my-6 bg-blue-50 py-4 px-6 rounded-2xl border border-blue-100">
+                        <div class="text-5xl font-mono font-black text-blue-600 tracking-tighter" id="timer-display">${timeRemaining}</div>
+                        <div class="text-xs font-bold text-blue-300 mb-3">SECONDS</div>
+                        <div class="w-full bg-blue-200/50 rounded-full h-2.5 overflow-hidden shadow-inner">
+                            <div class="bg-gradient-to-r from-blue-500 to-indigo-500 h-2.5 rounded-full transition-all duration-1000 ease-linear" id="timer-bar" style="width: 100%"></div>
                         </div>
                     </div>
                 `;
@@ -611,8 +662,9 @@
 
             runnerContent.innerHTML = `
                 <div class="text-xs font-bold text-blue-500 uppercase tracking-widest mb-2">Current Action</div>
-                <h2 class="text-3xl font-black mb-3 text-gray-800 leading-tight">${escapeHtml(node.name)}</h2>
-                <p class="text-gray-500 min-h-[3rem] whitespace-pre-line text-sm">${escapeHtml(node.description) || ''}</p>
+                <h2 class="text-3xl font-black mb-4 text-gray-800 leading-tight">${escapeHtml(node.name)}</h2>
+                ${imgHtml}
+                <p class="text-gray-500 min-h-[2rem] whitespace-pre-line text-sm">${escapeHtml(node.description) || ''}</p>
                 ${timerHtml}
                 <button onclick="nextNode('${node.next}')" class="w-full py-5 mt-4 ${node.duration > 0 ? 'bg-white border-2 border-gray-200 text-gray-600 hover:bg-gray-50' : 'bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200'} text-lg font-bold rounded-xl transition">
                     ${node.duration > 0 ? '跳过当前动作' : '✔ 完成，下一步'}
