@@ -662,7 +662,7 @@
         currentPage = 1;
         filteredDataCache = diaries.filter(d => {
             const catInfo = categories.find(c => c.name === d.category);
-            const isPrivate = catInfo && catInfo.password;
+            const isPrivate = catInfo && (catInfo.password || catInfo.isEncrypted);
 
             if (currentFilterCat === '全部') {
                 if (isPrivate) return false; // 在全部列表中隐藏私密分类
@@ -939,7 +939,7 @@
         if (!select) return;
         let html = `<option value="全部">全部记录</option>`;
         categories.forEach(cat => {
-            const prefix = cat.password ? '🔒 ' : '';
+            const prefix = (cat.password || cat.isEncrypted) ? '🔒 ' : '';
             html += `<option value="${cat.name}">${prefix}${cat.name}</option>`;
         });
         select.innerHTML = html;
@@ -1049,18 +1049,56 @@
             <div class="settings-row" style="padding: 10px 0;">
                 <input type="color" value="${cat.color}" onchange="updateCatColor(${index}, this.value)" style="border:none;width:24px;height:24px;padding:0;">
                 <input type="text" value="${cat.name}" onchange="updateCatName(${index}, this.value)" style="border:none;outline:none;flex:1;margin:0 10px;font-size:16px;">
-                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatPrivacy(${index})">${cat.password ? '🔒' : '🔓'}</button>
+                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatPrivacy(${index})">${(cat.password || cat.isEncrypted) ? '🔒' : '🔓'}</button>
                 <button class="btn-save" style="background:none;border:none;color:var(--danger)" onclick="deleteCategory(${index})">删</button>
             </div>
         `).join('');
     }
     
+    async function decryptCategoryDiaries(catName, pwd) {
+        let changed = false;
+        let hasError = false;
+        
+        diaries.forEach(d => {
+            if (d.category === catName && d.encrypted) {
+                const decryptedContent = CryptoUtils.decode(d.content, pwd);
+                if (decryptedContent !== null) {
+                    d.content = decryptedContent;
+                    d.encrypted = false;
+                    if (d.images) {
+                        d.images = d.images.map(img => CryptoUtils.decode(img, pwd)).filter(img => img !== null);
+                    }
+                    changed = true;
+                } else {
+                    hasError = true;
+                }
+            }
+        });
+        
+        if (changed) {
+            await saveDiaries();
+        }
+        return !hasError;
+    }
+
     window.toggleCatPrivacy = async function(index) {
         const cat = categories[index];
-        if (cat.password) {
+        if (cat.password || cat.isEncrypted) {
             if (confirm(`确定要取消【${cat.name}】的私密状态吗？取消后该分类的内容将在全部列表中直接显示。`)) {
+                if (!cat.password) {
+                     const pwd = prompt(`请输入原密码才能取消私密状态：`);
+                     if (!pwd) return;
+                     let success = await decryptCategoryDiaries(cat.name, pwd);
+                     if (!success && diaries.some(d => d.category === cat.name && d.encrypted)) {
+                         return alert("密码错误或解密失败！");
+                     }
+                } else {
+                     await decryptCategoryDiaries(cat.name, cat.password);
+                }
+
                 delete cat.password;
                 delete cat.isHidden;
+                delete cat.isEncrypted;
                 await saveCategories();
                 renderAll();
             }
@@ -1069,6 +1107,7 @@
             if (pwd && pwd.trim()) {
                 cat.password = pwd.trim();
                 cat.isHidden = true;
+                cat.isEncrypted = true;
                 await saveCategories();
                 if (currentFilterCat === cat.name) {
                     currentFilterCat = '全部'; // 重置为全部，防止留在私密分类
@@ -1123,16 +1162,36 @@
             resetPaginationAndRender();
         });
 
-        document.getElementById('filter-select').addEventListener('change', (e) => {
+        document.getElementById('filter-select').addEventListener('change', async (e) => {
             const selectedCatName = e.target.value;
             const catInfo = categories.find(c => c.name === selectedCatName);
             
-            if (catInfo && catInfo.password) {
+            if (catInfo && (catInfo.password || catInfo.isEncrypted)) {
                 const pwd = prompt(`【${selectedCatName}】是私密分类，请输入密码：`);
-                if (pwd !== catInfo.password) {
-                    alert('密码错误！');
+                if (!pwd) {
                     e.target.value = currentFilterCat; // 恢复之前的选择
                     return;
+                }
+                
+                if (catInfo.password && pwd !== catInfo.password) {
+                    alert('密码错误！');
+                    e.target.value = currentFilterCat;
+                    return;
+                }
+                
+                if (!catInfo.password) {
+                    // 云端拉取下来尚未设置本地密码的情况
+                    let success = await decryptCategoryDiaries(selectedCatName, pwd);
+                    if (!success && diaries.some(d => d.category === selectedCatName && d.encrypted)) {
+                        alert('密码错误或解密失败！');
+                        e.target.value = currentFilterCat;
+                        return;
+                    }
+                    catInfo.password = pwd; // 保存到本地
+                    await saveCategories();
+                } else {
+                    // 以防万一，再解密一次（比如同步下来了新的加密数据）
+                    await decryptCategoryDiaries(selectedCatName, pwd);
                 }
             }
             
@@ -1353,6 +1412,7 @@
             try {
                 const safeCategories = categories.map(c => {
                     const { password, isHidden, ...rest } = c;
+                    if (password || c.isEncrypted) rest.isEncrypted = true;
                     return rest;
                 });
                 const res = await fetch('https://api.github.com/gists', {
@@ -1398,7 +1458,8 @@
                     
                     const catInfo = categories.find(c => c.name === d.category);
                     let processedDiary = { ...d };
-                    if (catInfo && catInfo.password) {
+                    if (catInfo && catInfo.password && !d.encrypted) {
+                        // 如果已经被加密过（比如从云端拉取下来尚未解密的），则跳过再次加密，防止双重加密破坏数据
                         processedDiary.content = CryptoUtils.encode(d.content, catInfo.password);
                         if (d.images) {
                             processedDiary.images = d.images.map(img => CryptoUtils.encode(img, catInfo.password));
@@ -1423,6 +1484,7 @@
 
                 const safeCategories = categories.map(c => {
                     const { password, isHidden, ...rest } = c;
+                    if (password || c.isEncrypted) rest.isEncrypted = true; // 上传加密标记
                     return rest; // 不上传密码
                 });
 
@@ -1535,6 +1597,10 @@
                         if (lc && lc.password) {
                             c.password = lc.password;
                             c.isHidden = lc.isHidden;
+                            c.isEncrypted = true;
+                        } else if (c.isEncrypted) {
+                            // 云端是加密分类，但本地没有密码
+                            c.isHidden = true; 
                         }
                         return c;
                     });
