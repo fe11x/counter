@@ -101,16 +101,6 @@
                 <h2 class="text-xl sm:text-2xl font-black text-gray-800 mb-4">通用偏好</h2>
                 <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
                     <div>
-                        <div class="font-bold text-gray-700 text-sm sm:text-base">倒计时结束后自动进入下一步</div>
-                        <div class="text-xs text-gray-500 mt-1">关闭后，动作时间到了需要手动点击才能继续</div>
-                    </div>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="setting_auto_next" class="sr-only peer" onchange="toggleAutoNext(this.checked)">
-                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                    </label>
-                </div>
-                <div class="mt-4 flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
-                    <div>
                         <div class="font-bold text-gray-700 text-sm sm:text-base">自动跳转间隔时间</div>
                         <div class="text-xs text-gray-500 mt-1">动作倒计时结束后，休息等待几秒再进入下一个动作</div>
                     </div>
@@ -208,9 +198,9 @@
         let timeRemaining = 0;
         let saveTimeout = null;
         let mermaidTimeout = null;
-        let autoNextOnTimeout = true;
         let autoNextInterval = 3;
         let callStack = []; // 用于记录子计划调用的返回路径
+        let isTimerPaused = false;
 
         // --- 3. DOM 元素 ---
         const viewHome = document.getElementById('view-home');
@@ -246,18 +236,51 @@
             document.getElementById('input_github_token').value = localStorage.getItem('githubToken') || '';
             document.getElementById('input_gist_id').value = localStorage.getItem('githubGistId') || '';
 
-            autoNextOnTimeout = localStorage.getItem('setting_autoNext') !== 'false';
-            document.getElementById('setting_auto_next').checked = autoNextOnTimeout;
-            
             autoNextInterval = parseInt(localStorage.getItem('setting_autoInterval'));
             if (isNaN(autoNextInterval)) autoNextInterval = 3;
             const intInput = document.getElementById('setting_auto_interval');
             if(intInput) intInput.value = autoNextInterval;
         }
 
-        window.toggleAutoNext = function(val) {
-            autoNextOnTimeout = val;
-            localStorage.setItem('setting_autoNext', val);
+        window.toggleTimerPause = function() {
+            if (!timerInterval) return;
+            isTimerPaused = !isTimerPaused;
+            
+            const display = document.getElementById('timer-display');
+            const statusText = document.getElementById('timer-status-text');
+            if (display && statusText) {
+                if (isTimerPaused) {
+                    display.classList.remove('text-blue-600');
+                    display.classList.add('text-amber-500');
+                    statusText.innerText = "PAUSED (点击恢复)";
+                    statusText.classList.replace('text-blue-300', 'text-amber-400');
+                } else {
+                    display.classList.remove('text-amber-500');
+                    display.classList.add('text-blue-600');
+                    statusText.innerText = "SECONDS (点击暂停)";
+                    statusText.classList.replace('text-amber-400', 'text-blue-300');
+                }
+            }
+
+            const loopStatusText = document.getElementById('loop-status-text');
+            if (loopStatusText) {
+                if (isTimerPaused) {
+                    loopStatusText.innerText = "(已暂停，点击恢复)";
+                    loopStatusText.parentElement.classList.replace('text-gray-400', 'text-amber-500');
+                } else {
+                    loopStatusText.innerText = "(点击可暂停)";
+                    loopStatusText.parentElement.classList.replace('text-amber-500', 'text-gray-400');
+                }
+            }
+
+            const btn = document.getElementById('btn-action-next');
+            if (btn && btn.innerHTML.includes('休息')) {
+                if (isTimerPaused) {
+                    btn.innerHTML = '已暂停... ' + btn.getAttribute('data-rest') + ' 秒后继续 (点击跳过)';
+                } else {
+                    btn.innerHTML = '休息中... ' + btn.getAttribute('data-rest') + ' 秒后继续 (点击可跳过)';
+                }
+            }
         }
 
         window.updateAutoInterval = function(val) {
@@ -943,6 +966,7 @@
                 clearInterval(timerInterval);
                 timerInterval = null;
             }
+            isTimerPaused = false;
         }
 
         function renderNode() {
@@ -1024,19 +1048,18 @@
                     </button>
                 `;
 
-                if (autoNextOnTimeout) {
-                    timeRemaining = autoNextInterval > 0 ? autoNextInterval : 2;
-                    runnerContent.innerHTML += `<div class="mt-6 text-sm font-bold text-gray-400">将在 <span id="loop-countdown" class="text-amber-500">${timeRemaining}</span> 秒后自动开始...</div>`;
-                    timerInterval = setInterval(() => {
-                        timeRemaining--;
-                        const display = document.getElementById('loop-countdown');
-                        if(display) display.innerText = timeRemaining;
-                        if(timeRemaining <= 0) {
-                            stopTimer();
-                            nextNode(node.loopTarget);
-                        }
-                    }, 1000);
-                }
+                timeRemaining = autoNextInterval > 0 ? autoNextInterval : 2;
+                runnerContent.innerHTML += `<div id="loop-text-container" class="mt-6 text-sm font-bold text-gray-400 cursor-pointer select-none transition-colors" onclick="toggleTimerPause()">将在 <span id="loop-countdown" class="text-amber-500">${timeRemaining}</span> 秒后自动开始... <span id="loop-status-text">(点击可暂停)</span></div>`;
+                timerInterval = setInterval(() => {
+                    if (isTimerPaused) return;
+                    timeRemaining--;
+                    const display = document.getElementById('loop-countdown');
+                    if(display) display.innerText = timeRemaining;
+                    if(timeRemaining <= 0) {
+                        stopTimer();
+                        nextNode(node.loopTarget);
+                    }
+                }, 1000);
             } else {
                 // 循环结束，重置计数器以便下次可能再次进入该循环节点
                 loopCounters[currentNodeId] = 0;
@@ -1069,9 +1092,9 @@
             if (node.duration > 0) {
                 timeRemaining = node.duration;
                 timerHtml = `
-                    <div class="my-5 sm:my-6 bg-blue-50 py-3 sm:py-4 px-4 sm:px-6 rounded-2xl border border-blue-100">
-                        <div class="text-4xl sm:text-5xl font-mono font-black text-blue-600 tracking-tighter" id="timer-display">${timeRemaining}</div>
-                        <div class="text-[10px] sm:text-xs font-bold text-blue-300 mb-2 sm:mb-3">SECONDS</div>
+                    <div class="my-5 sm:my-6 bg-blue-50 py-3 sm:py-4 px-4 sm:px-6 rounded-2xl border border-blue-100 cursor-pointer hover:bg-blue-100 transition shadow-sm select-none" onclick="toggleTimerPause()" title="点击暂停/恢复">
+                        <div class="text-4xl sm:text-5xl font-mono font-black text-blue-600 tracking-tighter transition-colors" id="timer-display">${timeRemaining}</div>
+                        <div class="text-[10px] sm:text-xs font-bold text-blue-300 mb-2 sm:mb-3 transition-colors" id="timer-status-text">SECONDS (点击暂停)</div>
                         <div class="w-full bg-blue-200/50 rounded-full h-2 sm:h-2.5 overflow-hidden shadow-inner">
                             <div class="bg-gradient-to-r from-blue-500 to-indigo-500 h-2 sm:h-2.5 rounded-full transition-all duration-1000 ease-linear" id="timer-bar" style="width: 100%"></div>
                         </div>
@@ -1096,39 +1119,36 @@
                 const totalTime = node.duration;
 
                 timerInterval = setInterval(() => {
+                    if (isTimerPaused) return;
                     timeRemaining--;
                     display.innerText = timeRemaining;
                     bar.style.width = ((timeRemaining / totalTime) * 100) + '%';
 
                     if (timeRemaining <= 0) {
                         stopTimer();
-                        if (autoNextOnTimeout) {
-                            if (autoNextInterval > 0) {
-                                display.innerText = "0";
-                                const btn = document.getElementById('btn-action-next');
-                                let rest = autoNextInterval;
-                                if (btn) {
-                                    btn.innerHTML = '休息中... ' + rest + ' 秒后继续';
-                                    btn.className = "w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-blue-100 text-blue-600 text-base sm:text-lg font-bold rounded-xl transition";
-                                }
-                                timerInterval = setInterval(() => {
-                                    rest--;
-                                    if (btn) btn.innerHTML = '休息中... ' + rest + ' 秒后继续';
-                                    if (rest <= 0) {
-                                        stopTimer();
-                                        nextNode(node.next);
-                                    }
-                                }, 1000);
-                            } else {
-                                nextNode(node.next);
-                            }
-                        } else {
+                        if (autoNextInterval > 0) {
                             display.innerText = "0";
                             const btn = document.getElementById('btn-action-next');
+                            let rest = autoNextInterval;
                             if (btn) {
-                                btn.innerHTML = '✔ 时间到，点击进入下一步';
-                                btn.className = "w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition animate-pulse";
+                                btn.setAttribute('data-rest', rest);
+                                btn.innerHTML = '休息中... ' + rest + ' 秒后继续 (点击可跳过)';
+                                btn.className = "w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-blue-100 text-blue-600 hover:bg-blue-200 text-base sm:text-lg font-bold rounded-xl transition";
                             }
+                            timerInterval = setInterval(() => {
+                                if (isTimerPaused) return;
+                                rest--;
+                                if (btn) {
+                                    btn.setAttribute('data-rest', rest);
+                                    btn.innerHTML = '休息中... ' + rest + ' 秒后继续 (点击可跳过)';
+                                }
+                                if (rest <= 0) {
+                                    stopTimer();
+                                    nextNode(node.next);
+                                }
+                            }, 1000);
+                        } else {
+                            nextNode(node.next);
                         }
                     }
                 }, 1000);
