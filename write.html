@@ -661,7 +661,15 @@
     function resetPaginationAndRender() {
         currentPage = 1;
         filteredDataCache = diaries.filter(d => {
-            const matchCat = currentFilterCat === '全部' || d.category === currentFilterCat;
+            const catInfo = categories.find(c => c.name === d.category);
+            const isPrivate = catInfo && catInfo.password;
+
+            if (currentFilterCat === '全部') {
+                if (isPrivate) return false; // 在全部列表中隐藏私密分类
+            } else {
+                if (d.category !== currentFilterCat) return false;
+            }
+
             const matchKw = !currentSearchKeyword || d.content.toLowerCase().includes(currentSearchKeyword.toLowerCase());
             
             let matchDate = true;
@@ -672,7 +680,7 @@
                 matchDate = (dDateString === currentFilterDate);
             }
 
-            return matchCat && matchKw && matchDate;
+            return matchKw && matchDate;
         });
         timelineContainer.innerHTML = ''; // 清空
         renderTimelinePage();
@@ -931,7 +939,8 @@
         if (!select) return;
         let html = `<option value="全部">全部记录</option>`;
         categories.forEach(cat => {
-            html += `<option value="${cat.name}">${cat.name}</option>`;
+            const prefix = cat.password ? '🔒 ' : '';
+            html += `<option value="${cat.name}">${prefix}${cat.name}</option>`;
         });
         select.innerHTML = html;
         select.value = currentFilterCat;
@@ -1040,10 +1049,35 @@
             <div class="settings-row" style="padding: 10px 0;">
                 <input type="color" value="${cat.color}" onchange="updateCatColor(${index}, this.value)" style="border:none;width:24px;height:24px;padding:0;">
                 <input type="text" value="${cat.name}" onchange="updateCatName(${index}, this.value)" style="border:none;outline:none;flex:1;margin:0 10px;font-size:16px;">
+                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatPrivacy(${index})">${cat.password ? '🔒' : '🔓'}</button>
                 <button class="btn-save" style="background:none;border:none;color:var(--danger)" onclick="deleteCategory(${index})">删</button>
             </div>
         `).join('');
     }
+    
+    window.toggleCatPrivacy = async function(index) {
+        const cat = categories[index];
+        if (cat.password) {
+            if (confirm(`确定要取消【${cat.name}】的私密状态吗？取消后该分类的内容将在全部列表中直接显示。`)) {
+                delete cat.password;
+                delete cat.isHidden;
+                await saveCategories();
+                renderAll();
+            }
+        } else {
+            const pwd = prompt(`将【${cat.name}】设为私密分类，请输入密码 (日记在全部列表中将被隐藏，查看此分类需要密码)：`);
+            if (pwd && pwd.trim()) {
+                cat.password = pwd.trim();
+                cat.isHidden = true;
+                await saveCategories();
+                if (currentFilterCat === cat.name) {
+                    currentFilterCat = '全部'; // 重置为全部，防止留在私密分类
+                }
+                renderAll();
+            }
+        }
+    };
+    
     window.updateCatColor = async function(index, newColor) { categories[index].color = newColor; await saveCategories(); renderAll(); };
     window.updateCatName = async function(index, newName) {
         newName = newName.trim();
@@ -1090,7 +1124,19 @@
         });
 
         document.getElementById('filter-select').addEventListener('change', (e) => {
-            currentFilterCat = e.target.value;
+            const selectedCatName = e.target.value;
+            const catInfo = categories.find(c => c.name === selectedCatName);
+            
+            if (catInfo && catInfo.password) {
+                const pwd = prompt(`【${selectedCatName}】是私密分类，请输入密码：`);
+                if (pwd !== catInfo.password) {
+                    alert('密码错误！');
+                    e.target.value = currentFilterCat; // 恢复之前的选择
+                    return;
+                }
+            }
+            
+            currentFilterCat = selectedCatName;
             resetPaginationAndRender();
         });
         document.getElementById('btn-fab').addEventListener('click', () => {
@@ -1257,6 +1303,34 @@
         }
     }
 
+    // 简单的加解密工具 (XOR + Base64)
+    const CryptoUtils = {
+        encode: function(text, pwd) {
+            if (!text || !pwd) return text;
+            text = unescape(encodeURIComponent(text));
+            pwd = unescape(encodeURIComponent(pwd)); // 确保密码也是单字节
+            let res = '';
+            for (let i = 0; i < text.length; i++) {
+                res += String.fromCharCode(text.charCodeAt(i) ^ pwd.charCodeAt(i % pwd.length));
+            }
+            return btoa(res);
+        },
+        decode: function(b64, pwd) {
+            if (!b64 || !pwd) return b64;
+            try {
+                let text = atob(b64);
+                pwd = unescape(encodeURIComponent(pwd));
+                let res = '';
+                for (let i = 0; i < text.length; i++) {
+                    res += String.fromCharCode(text.charCodeAt(i) ^ pwd.charCodeAt(i % pwd.length));
+                }
+                return decodeURIComponent(escape(res));
+            } catch (e) {
+                return null;
+            }
+        }
+    };
+
     // ==== GitHub Gist 同步逻辑 ====
     function setupGistSync() {
         const tokenInput = document.getElementById('gh-token');
@@ -1277,13 +1351,17 @@
             if (!tokenInput.value.trim()) return alert('请先填写 GitHub Token');
             statusEl.textContent = '正在创建 Gist...';
             try {
+                const safeCategories = categories.map(c => {
+                    const { password, isHidden, ...rest } = c;
+                    return rest;
+                });
                 const res = await fetch('https://api.github.com/gists', {
                     method: 'POST',
                     headers: getHeaders(),
                     body: JSON.stringify({
                         description: '极简日记云端备份 (吾记)',
                         public: false,
-                        files: { 'wuji_backup_index.json': { content: JSON.stringify({ categories, diaries: [] }, null, 2) } }
+                        files: { 'wuji_backup_index.json': { content: JSON.stringify({ categories: safeCategories, diaries: [] }, null, 2) } }
                     })
                 });
                 if (!res.ok) throw new Error('创建失败，请检查 Token 权限');
@@ -1317,23 +1395,40 @@
                         dirtyWeeksFromDiaries.add(weekId);
                     }
                     if (!weekGroups[weekId]) weekGroups[weekId] = [];
-                    weekGroups[weekId].push(d);
+                    
+                    const catInfo = categories.find(c => c.name === d.category);
+                    let processedDiary = { ...d };
+                    if (catInfo && catInfo.password) {
+                        processedDiary.content = CryptoUtils.encode(d.content, catInfo.password);
+                        if (d.images) {
+                            processedDiary.images = d.images.map(img => CryptoUtils.encode(img, catInfo.password));
+                        }
+                        processedDiary.encrypted = true;
+                    }
+                    
+                    weekGroups[weekId].push(processedDiary);
                     
                     return {
                         id: d.id,
-                        content: d.content,
+                        content: processedDiary.content,
                         category: d.category,
                         timestamp: d.timestamp,
                         updatedAt: d.updatedAt || d.timestamp,
-                        has_images: (d.images && d.images.length > 0) || d.has_images
+                        has_images: (d.images && d.images.length > 0) || d.has_images,
+                        encrypted: processedDiary.encrypted
                     };
                 });
                 
                 const allDirtyWeeks = new Set([...dirtyWeeksFromDiaries, ...deletedDirtyWeeks]);
 
+                const safeCategories = categories.map(c => {
+                    const { password, isHidden, ...rest } = c;
+                    return rest; // 不上传密码
+                });
+
                 const files = {
                     'wuji_backup_index.json': {
-                        content: JSON.stringify({ categories, diaries: diaryIndex }, null, 2)
+                        content: JSON.stringify({ categories: safeCategories, diaries: diaryIndex }, null, 2)
                     }
                 };
                 
@@ -1407,6 +1502,19 @@
                 
                 diaries = newDiaries.map(nd => {
                     const ld = localDiariesMap[nd.id];
+                    
+                    // -- DECRYPT --
+                    if (nd.encrypted) {
+                        const catInfo = categories.find(c => c.name === nd.category);
+                        if (catInfo && catInfo.password) {
+                            const decryptedContent = CryptoUtils.decode(nd.content, catInfo.password);
+                            if (decryptedContent !== null) {
+                                nd.content = decryptedContent;
+                                nd.encrypted = false;
+                            }
+                        }
+                    }
+
                     if (ld && ld.images && ld.images.length > 0 && nd.has_images) {
                         const remoteUpdated = nd.updatedAt || nd.timestamp;
                         const localUpdated = ld.updatedAt || ld.timestamp;
@@ -1418,7 +1526,18 @@
                 });
 
                 if (data.categories && data.categories.length > 0) {
-                    categories = data.categories;
+                    // 保留本地的密码设置
+                    const localCatMap = {};
+                    categories.forEach(c => localCatMap[c.name] = c);
+                    
+                    categories = data.categories.map(c => {
+                        const lc = localCatMap[c.name];
+                        if (lc && lc.password) {
+                            c.password = lc.password;
+                            c.isHidden = lc.isHidden;
+                        }
+                        return c;
+                    });
                 }
                 
                 const currentWeekId = getWeekId(Date.now());
@@ -1440,7 +1559,14 @@
                                 const ld = diaries.find(d => d.id === wd.id);
                                 if (ld) {
                                     if (wd.images && wd.images.length > 0) {
-                                        ld.images = wd.images;
+                                        let imgs = wd.images;
+                                        if (wd.encrypted) {
+                                            const catInfo = categories.find(c => c.name === wd.category);
+                                            if (catInfo && catInfo.password) {
+                                                imgs = imgs.map(img => CryptoUtils.decode(img, catInfo.password)).filter(img => img !== null);
+                                            }
+                                        }
+                                        ld.images = imgs;
                                     }
                                     ld.updatedAt = wd.updatedAt || wd.timestamp;
                                 }
@@ -1559,7 +1685,14 @@
             if (remoteDiary && remoteDiary.images) {
                 const localDiary = diaries.find(d => d.id === id);
                 if (localDiary) {
-                    localDiary.images = remoteDiary.images;
+                    let imgs = remoteDiary.images;
+                    if (remoteDiary.encrypted) {
+                        const catInfo = categories.find(c => c.name === remoteDiary.category);
+                        if (catInfo && catInfo.password) {
+                            imgs = imgs.map(img => CryptoUtils.decode(img, catInfo.password)).filter(img => img !== null);
+                        }
+                    }
+                    localDiary.images = imgs;
                     await saveDiaries();
                     resetPaginationAndRender();
                 }
