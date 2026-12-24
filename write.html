@@ -496,7 +496,7 @@
 </div>
 
 <!-- 图片查看器 -->
-<div id="image-viewer" class="image-viewer">
+<div id="image-viewer" class="image-viewer" onclick="closeImageViewer()">
     <img id="viewer-img" src="" alt="Fullscreen">
 </div>
 
@@ -1723,6 +1723,17 @@
         html = html.replace(/~~(.*?)~~/g, '<del>$1</del>');
         // Parse Highlight: ==text==
         html = html.replace(/==(.*?)==/g, '<mark style="background-color: #FFD60A; border-radius: 2px; padding: 0 2px;">$1</mark>');
+        
+        // 自动识别 URL 并渲染为图片或超链接
+        html = html.replace(/(https?:\/\/[^\s<]+)/ig, function(match) {
+            // 判断是否是常见图片格式 (包含可能带的 ? 参数)
+            if (match.match(/\.(png|jpe?g|gif|webp|svg)(?:\?.*)?$/i)) {
+                return `<img src="${match}" style="max-width: 100%; border-radius: 8px; margin-top: 8px; cursor: pointer; display: block;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
+            }
+            // 否则作为普通可点击链接
+            return `<a href="${match}" target="_blank" style="color: #007AFF; text-decoration: underline;" onclick="event.stopPropagation();">${match}</a>`;
+        });
+        
         return html;
     }
 
