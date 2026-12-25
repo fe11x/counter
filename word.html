@@ -372,6 +372,18 @@
             font-size: 14px;
         }
 
+        /* 可点击单词高亮 */
+        .clickable-word {
+            display: inline-block;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s, opacity 0.1s;
+            padding: 0 2px;
+        }
+        .clickable-word:active {
+            opacity: 0.6;
+        }
+
         /* 设置弹出层 */
         .modal-view {
             position: fixed; top: 100vh; left: 0; right: 0; bottom: 0;
@@ -522,6 +534,10 @@
                         <button class="toggle-btn" id="size-50" onclick="setPageSize(50)">50</button>
                     </div>
                 </div>
+                <div class="settings-row">
+                    <span style="font-size:15px; color:var(--text-main);">互动高亮颜色</span>
+                    <input type="color" id="hl-color-picker" style="border:none;width:30px;height:30px;padding:0;border-radius:4px;cursor:pointer;">
+                </div>
             </div>
 
             <div class="settings-title">本地存储容量</div>
@@ -535,7 +551,7 @@
                         <div class="usage-bar-fill" id="usage-bar" style="width: 0%;"></div>
                     </div>
                     <div class="usage-desc">
-                        生词和离线释义最高保留 2000 个。<br>个人备注将永久保存，不受此限制。
+                        生词和离线释义最高保留 2000 个。<br>个人备注和高亮词将永久保存，不受此限制。
                     </div>
                 </div>
             </div>
@@ -554,7 +570,7 @@
                 <div id="sync-status" style="font-size: 12px; color: var(--text-second); margin-top: 10px; text-align: center;">配置完成后点击上传或拉取</div>
             </div>
 
-            <div class="settings-title">数据备份与迁移</div>
+            <div class="settings-title">数据备份与本地迁移</div>
             <div class="settings-section">
                 <button class="sheet-item" id="btn-export">导出数据 (JSON)</button>
                 <button class="sheet-item" id="btn-import">导入数据 (覆盖当前)</button>
@@ -563,8 +579,8 @@
             
             <div class="version-info">
                 <img id="version-icon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Icon">
-                <div>吾记翻译 v2.0.0</div>
-                <div style="margin-top:4px; font-size:11px; color:#A0A0A5;">Fast & Pure Translation</div>
+                <div>吾记翻译 v2.1.0</div>
+                <div style="margin-top:4px; font-size:11px; color:#A0A0A5;">Interactive & Cloud Synced</div>
             </div>
         </div>
     </div>
@@ -624,15 +640,18 @@
     const STORAGE_KEY = 'word_history_list'; 
     const CACHE_KEY = 'word_data_cache';     
     const NOTES_KEY = 'word_personal_notes'; 
+    const HIGHLIGHTS_KEY = 'word_highlights'; 
     const MAX_HISTORY = 2000;                
 
     let historyWords = [];
     let wordCache = {};
     let personalNotes = {};
+    let wordHighlights = {}; // key: sentence, value: Array of indices
 
     // 设置与分页状态
     let sortOrder = 'time';
     let pageSize = 20;
+    let highlightColor = '#FFF59D'; // 默认淡黄色荧光笔
     let currentHistoryPage = 0;
     let displayWords = [];
     let currentViewedWord = null; // 当前正在查看详情的单词
@@ -645,6 +664,7 @@
     const historySection = document.getElementById('history-section');
     const historyList = document.getElementById('history-list');
     const btnRefresh = document.getElementById('btn-refresh');
+    const hlColorPicker = document.getElementById('hl-color-picker');
 
     let activeSwipeId = null;
 
@@ -664,17 +684,26 @@
         try { historyWords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { historyWords = []; }
         try { wordCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { wordCache = {}; }
         try { personalNotes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { personalNotes = {}; }
+        try { wordHighlights = JSON.parse(localStorage.getItem(HIGHLIGHTS_KEY)) || {}; } catch (e) { wordHighlights = {}; }
     }
 
     function loadSettings() {
         sortOrder = localStorage.getItem('word_settings_sort') || 'time';
         pageSize = parseInt(localStorage.getItem('word_settings_size')) || 20;
+        highlightColor = localStorage.getItem('word_settings_hl_color') || '#FFF59D';
     }
 
     function saveHistory() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(historyWords));
         localStorage.setItem(CACHE_KEY, JSON.stringify(wordCache));
         localStorage.setItem(NOTES_KEY, JSON.stringify(personalNotes));
+        localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(wordHighlights));
+    }
+
+    function saveSettings() {
+        localStorage.setItem('word_settings_sort', sortOrder);
+        localStorage.setItem('word_settings_size', pageSize);
+        localStorage.setItem('word_settings_hl_color', highlightColor);
     }
 
     function addWordToCache(word, data) {
@@ -765,9 +794,7 @@
         delete wordCache[word];
         saveHistory();
         
-        // 更新显示列表
         displayWords = displayWords.filter(w => w !== word);
-        // 如果当前页删空了且不是第一页，往前翻一页
         const totalPages = Math.ceil(displayWords.length / pageSize);
         if (currentHistoryPage >= totalPages && currentHistoryPage > 0) {
             currentHistoryPage--;
@@ -779,7 +806,7 @@
     // ==== 设置面板相关方法 ====
     window.setSortOrder = function(order) {
         sortOrder = order;
-        localStorage.setItem('word_settings_sort', order);
+        saveSettings();
         currentHistoryPage = 0;
         updateDisplayWords();
         renderHistory();
@@ -788,7 +815,7 @@
 
     window.setPageSize = function(size) {
         pageSize = size;
-        localStorage.setItem('word_settings_size', size);
+        saveSettings();
         currentHistoryPage = 0;
         renderHistory();
         updateSettingsUI();
@@ -801,12 +828,13 @@
         document.getElementById('size-10').classList.toggle('active', pageSize === 10);
         document.getElementById('size-20').classList.toggle('active', pageSize === 20);
         document.getElementById('size-50').classList.toggle('active', pageSize === 50);
+        hlColorPicker.value = highlightColor;
     }
 
     // ==== 左滑手势逻辑 ====
     function bindSwipeEvents() {
         const items = document.querySelectorAll('.swipe-wrapper');
-        const SWIPE_THRESHOLD = -40; // 超过此像素展开
+        const SWIPE_THRESHOLD = -40; 
 
         items.forEach(item => {
             const content = item.querySelector('.history-card');
@@ -815,7 +843,6 @@
             deleteBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const rawWord = deleteBtn.getAttribute('data-word');
-                // 因为 rawWord 此时是经过 escapeHtml 的，需要用浏览器自带特性反解回真实单词
                 const txt = document.createElement('textarea');
                 txt.innerHTML = rawWord;
                 deleteHistoryWord(txt.value);
@@ -823,7 +850,7 @@
 
             let startX = 0, currentX = 0;
             let isSwiping = false;
-            let hasMoved = false; // 用于区分是滑动还是点击
+            let hasMoved = false; 
 
             item.addEventListener('pointerdown', (e) => {
                 if (e.target.closest('.action-delete')) return;
@@ -846,9 +873,8 @@
             item.addEventListener('pointermove', (e) => {
                 if (!isSwiping) return;
                 const deltaX = e.clientX - startX;
-                if (Math.abs(deltaX) > 5) hasMoved = true; // 移动超过5px认为是滑动
+                if (Math.abs(deltaX) > 5) hasMoved = true; 
                 
-                // 【左滑删除拦截】如果是明显的横向滑动，阻止默认的滚动和刷新行为
                 if (e.pointerType === 'touch' && Math.abs(deltaX) > 10 && e.cancelable) {
                     e.preventDefault();
                 }
@@ -871,13 +897,10 @@
                 } else {
                     content.style.transform = `translateX(0px)`;
                     
-                    // 手动处理点击判定
                     if (!hasMoved) {
                         if (activeSwipeId === item) {
-                            // 点击已展开的卡片，合上它
                             activeSwipeId = null;
                         } else if (!activeSwipeId) {
-                            // 正常的点击进入详情页
                             const safeHtmlWord = item.getAttribute('data-raw-word');
                             if (safeHtmlWord) {
                                 const txt = document.createElement('textarea');
@@ -920,7 +943,7 @@
             addWordToCache(targetWord, wordCache[targetWord]);
             renderHistory(); 
             historySection.style.display = 'none';
-            renderResult(wordCache[targetWord], false); // 不再传入isFromCache显示小徽章
+            renderResult(wordCache[targetWord], false);
             updateUsageUI();
             searchInput.value = '';
             btnClear.style.display = 'none';
@@ -930,7 +953,6 @@
         resultContainer.innerHTML = '<div class="status-msg">正在翻译... ⏳</div>';
 
         try {
-            // 优先使用 MyMemory API (国内连通性更好)
             let translatedText = '';
             try {
                 const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-CN`;
@@ -944,7 +966,6 @@
                 }
             } catch (myMemoryErr) {
                 console.warn('MyMemory API 失败，尝试备用 Google 接口...', myMemoryErr);
-                // 备用接口：Google API
                 const resGoogle = await fetch(TRANSLATE_API_URL + encodeURIComponent(word));
                 if (!resGoogle.ok) throw new Error('Google 接口也失败了');
                 const dataGoogle = await resGoogle.json();
@@ -982,6 +1003,61 @@
         }
     }
 
+    // ==== 单词拆分及点击高亮 ====
+    function renderClickableTitle(wordText) {
+        const targetWord = wordText.toLowerCase();
+        const hlSet = new Set(wordHighlights[targetWord] || []);
+        
+        // 使用正则拆分单词和标点/空格，保留原样
+        const tokens = wordText.split(/([a-zA-Z0-9'-]+)/);
+        
+        let html = '';
+        let wordIndex = 0;
+        
+        tokens.forEach(token => {
+            // 如果是单词
+            if (/[a-zA-Z0-9'-]+/.test(token)) {
+                const isHl = hlSet.has(wordIndex);
+                const bgStyle = isHl ? `background-color: ${highlightColor};` : '';
+                const safeToken = escapeHtml(token);
+                // 必须转义原句以便传递给 onclick
+                const safeTargetWord = targetWord.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                
+                html += `<span class="clickable-word" style="${bgStyle}" onclick="toggleHighlight(this, '${safeTargetWord}', ${wordIndex}, event)">${safeToken}</span>`;
+                wordIndex++;
+            } else {
+                // 空格、标点原样输出
+                html += escapeHtml(token);
+            }
+        });
+        
+        return html;
+    }
+
+    window.toggleHighlight = function(element, targetWord, wordIndex, event) {
+        event.stopPropagation(); // 阻止冒泡
+        
+        // 确保获取最新记录
+        let hlList = wordHighlights[targetWord] || [];
+        let hlSet = new Set(hlList);
+        
+        if (hlSet.has(wordIndex)) {
+            hlSet.delete(wordIndex);
+            element.style.backgroundColor = 'transparent';
+        } else {
+            hlSet.add(wordIndex);
+            element.style.backgroundColor = highlightColor;
+        }
+        
+        if (hlSet.size === 0) {
+            delete wordHighlights[targetWord];
+        } else {
+            wordHighlights[targetWord] = Array.from(hlSet);
+        }
+        
+        saveHistory();
+    };
+
     // ==== 结果渲染 ====
     function renderResult(data, isFromCache, direction = 'fade') {
         const word = data.word;
@@ -992,10 +1068,13 @@
         if (direction === 'right') animClass = 'slide-in-right';
         if (direction === 'left') animClass = 'slide-in-left';
 
+        // 渲染带有点击高亮功能的标题
+        const clickableTitleHtml = renderClickableTitle(word);
+
         resultContainer.innerHTML = `
             <div class="result-card ${animClass}">
                 <div class="word-header" style="margin-bottom: 20px;">
-                    <div class="word-title" style="font-size: 24px; word-break: break-word;">${escapeHtml(word)}</div>
+                    <div class="word-title" style="font-size: 24px; word-break: break-word;">${clickableTitleHtml}</div>
                 </div>
                 ${noteHtml}
                 <div style="background: #E5F1FF; color: #007AFF; padding: 16px; border-radius: 12px; font-size: 18px; line-height: 1.6; font-weight: 500;">
@@ -1094,6 +1173,148 @@
         renderHistory();
     };
 
+    // ==== Gist 云同步 ====
+    function setupGistSync() {
+        const ghTokenInput = document.getElementById('gh-token');
+        const ghGistIdInput = document.getElementById('gh-gist-id');
+        const btnCreateGist = document.getElementById('btn-create-gist');
+        const btnSyncUp = document.getElementById('btn-sync-up');
+        const btnSyncDown = document.getElementById('btn-sync-down');
+        const syncStatus = document.getElementById('sync-status');
+
+        if(!ghTokenInput) return;
+
+        ghTokenInput.value = localStorage.getItem('wuji_gh_token') || '';
+        ghGistIdInput.value = localStorage.getItem('wuji_gh_gist_id') || '';
+
+        ghTokenInput.addEventListener('change', () => localStorage.setItem('wuji_gh_token', ghTokenInput.value.trim()));
+        ghGistIdInput.addEventListener('change', () => localStorage.setItem('wuji_gh_gist_id', ghGistIdInput.value.trim()));
+
+        const setStatus = (msg, color = 'var(--text-second)') => {
+            syncStatus.style.color = color;
+            syncStatus.textContent = msg;
+        };
+
+        const getLocalDataString = () => {
+            return JSON.stringify({
+                historyWords,
+                wordCache,
+                personalNotes,
+                wordHighlights
+            }, null, 2);
+        };
+
+        const applyRemoteData = (dataStr) => {
+            try {
+                const data = JSON.parse(dataStr);
+                if (data.historyWords) {
+                    historyWords = data.historyWords || [];
+                    wordCache = data.wordCache || {};
+                    personalNotes = data.personalNotes || {};
+                    wordHighlights = data.wordHighlights || {};
+                    saveHistory();
+                    updateDisplayWords();
+                    currentHistoryPage = 0;
+                    renderHistory();
+                    updateUsageUI();
+                    return true;
+                }
+            } catch(e) {
+                console.error(e);
+            }
+            return false;
+        };
+
+        btnCreateGist.addEventListener('click', async () => {
+            const token = ghTokenInput.value.trim();
+            if (!token) return setStatus('请先填写 GitHub Token', 'var(--danger)');
+            
+            setStatus('正在创建 Gist...', 'var(--primary)');
+            try {
+                const res = await fetch('https://api.github.com/gists', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json'
+                    },
+                    body: JSON.stringify({
+                        description: '吾记翻译 数据备份 (Wuji Dictionary Backup)',
+                        public: false,
+                        files: {
+                            'wuji_dictionary_backup.json': {
+                                content: getLocalDataString()
+                            }
+                        }
+                    })
+                });
+                if (!res.ok) throw new Error('创建失败，请检查 Token 权限');
+                const data = await res.json();
+                ghGistIdInput.value = data.id;
+                localStorage.setItem('wuji_gh_gist_id', data.id);
+                setStatus('创建成功！ID已自动填入', 'var(--primary)');
+            } catch (err) {
+                setStatus(err.message, 'var(--danger)');
+            }
+        });
+
+        btnSyncUp.addEventListener('click', async () => {
+            const token = ghTokenInput.value.trim();
+            const gistId = ghGistIdInput.value.trim();
+            if (!token || !gistId) return setStatus('请填写 Token 和 Gist ID', 'var(--danger)');
+            
+            setStatus('正在上传数据...', 'var(--primary)');
+            try {
+                const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json'
+                    },
+                    body: JSON.stringify({
+                        files: {
+                            'wuji_dictionary_backup.json': {
+                                content: getLocalDataString()
+                            }
+                        }
+                    })
+                });
+                if (!res.ok) throw new Error('上传失败，请检查配置');
+                setStatus(`上传成功 (${new Date().toLocaleTimeString()})`, 'var(--primary)');
+            } catch (err) {
+                setStatus(err.message, 'var(--danger)');
+            }
+        });
+
+        btnSyncDown.addEventListener('click', async () => {
+            const token = ghTokenInput.value.trim();
+            const gistId = ghGistIdInput.value.trim();
+            if (!gistId) return setStatus('请填写 Gist ID', 'var(--danger)');
+            
+            setStatus('正在拉取数据...', 'var(--primary)');
+            try {
+                const headers = { 'Accept': 'application/vnd.github.v3+json' };
+                if (token) headers['Authorization'] = `token ${token}`;
+                
+                const res = await fetch(`https://api.github.com/gists/${gistId}`, { headers });
+                if (!res.ok) throw new Error('拉取失败，Gist ID 可能错误');
+                const data = await res.json();
+                
+                const file = data.files['wuji_dictionary_backup.json'];
+                if (!file) throw new Error('未找到备份文件');
+                
+                const contentStr = file.truncated ? await (await fetch(file.raw_url)).text() : file.content;
+                
+                if (applyRemoteData(contentStr)) {
+                    setStatus(`拉取成功 (${new Date().toLocaleTimeString()})`, 'var(--primary)');
+                } else {
+                    throw new Error('解析数据失败');
+                }
+            } catch (err) {
+                setStatus(err.message, 'var(--danger)');
+            }
+        });
+    }
+
     function setupEvents() {
         btnSearch.addEventListener('click', () => searchWord());
         
@@ -1105,18 +1326,15 @@
             const val = e.target.value;
             btnClear.style.display = val.length > 0 ? 'flex' : 'none';
             
-            // 只要开始输入，就退出单词详情模式
             currentViewedWord = null;
             resultContainer.innerHTML = '';
 
             const keyword = val.trim().toLowerCase();
             if (keyword === '') {
-                // 搜索框为空，恢复显示完整列表
                 updateDisplayWords();
                 currentHistoryPage = 0;
                 renderHistory();
             } else {
-                // 动态过滤：同时匹配英文、中文翻译和个人备注
                 displayWords = historyWords.filter(w => {
                     const cache = wordCache[w];
                     const translation = cache && cache.translation ? cache.translation.toLowerCase() : '';
@@ -1138,11 +1356,11 @@
             searchInput.focus();
         });
 
-        // ==== 单词详情页：左右滑动手势 ====
+        // 左右滑动手势
         let detailTouchStartX = 0;
         let detailTouchStartY = 0;
-        let isDetailHorizontalSwipe = false; // 标记是否确认为横向滑动
-        let isDetailVerticalSwipe = false;   // 标记是否确认为纵向滑动
+        let isDetailHorizontalSwipe = false;
+        let isDetailVerticalSwipe = false;
 
         resultContainer.addEventListener('touchstart', (e) => {
             if (!currentViewedWord) return;
@@ -1154,8 +1372,6 @@
 
         resultContainer.addEventListener('touchmove', (e) => {
             if (!currentViewedWord) return;
-            
-            // 忽略文本框、多行文本输入框上的滑动
             if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
 
             const currentX = e.changedTouches[0].screenX;
@@ -1163,37 +1379,26 @@
             const diffX = Math.abs(detailTouchStartX - currentX);
             const diffY = Math.abs(detailTouchStartY - currentY);
 
-            // 如果还没有确定滑动方向，先判断
             if (!isDetailHorizontalSwipe && !isDetailVerticalSwipe) {
-                // 如果滑动距离超过一定阈值（比如 10px）再做判断
                 if (diffX > 10 || diffY > 10) {
-                    if (diffX > diffY) {
-                        isDetailHorizontalSwipe = true;
-                    } else {
-                        isDetailVerticalSwipe = true;
-                    }
+                    if (diffX > diffY) isDetailHorizontalSwipe = true;
+                    else isDetailVerticalSwipe = true;
                 }
             }
 
-            // 如果确认为是横向滑动，则阻止浏览器的默认纵向滚动行为
             if (isDetailHorizontalSwipe) {
                 const card = resultContainer.querySelector('.result-card');
-                if (card && displayWords.length > 1) { // 只有大于1个单词时才允许拖动动画
+                if (card && displayWords.length > 1) { 
                     const deltaX = currentX - detailTouchStartX;
-                    card.style.transition = 'none'; // 移动时关闭过渡，跟随手指
-                    // 核心物理引擎：带一点点旋转的平移
+                    card.style.transition = 'none'; 
                     card.style.transform = `translateX(${deltaX}px) rotate(${deltaX * 0.03}deg)`;
                 }
-                if (e.cancelable) {
-                    e.preventDefault();
-                }
+                if (e.cancelable) e.preventDefault();
             }
-        }, {passive: false}); // passive 必须为 false 才能使用 preventDefault
+        }, {passive: false});
 
         resultContainer.addEventListener('touchend', (e) => {
             if (!currentViewedWord) return;
-            
-            // 忽略文本框、多行文本输入框上的滑动（防止跟修改备注冲突）
             if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
 
             const endX = e.changedTouches[0].screenX;
@@ -1203,16 +1408,13 @@
 
             const card = resultContainer.querySelector('.result-card');
 
-            // 判断是否是水平滑动（X轴位移大于60px，且大于Y轴位移避免跟上下滚动冲突）
             if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
                 const currentIndex = displayWords.indexOf(currentViewedWord);
                 if (diffX > 0) {
-                    // 向左滑：查看下一个生词
                     let nextWord = null;
                     if (currentIndex >= 0 && currentIndex < displayWords.length - 1) {
                         nextWord = displayWords[currentIndex + 1];
                     } else if (currentIndex === displayWords.length - 1 && displayWords.length > 1) {
-                        // 到了最后一个，循环回到第一个
                         nextWord = displayWords[0];
                     }
 
@@ -1223,15 +1425,13 @@
                             card.style.opacity = '0';
                         }
                         setTimeout(() => renderResult(wordCache[nextWord], false, 'right'), 150);
-                        return; // 切换了就不执行下面的弹回动画
+                        return; 
                     }
                 } else {
-                    // 向右滑：查看上一个生词
                     let prevWord = null;
                     if (currentIndex > 0) {
                         prevWord = displayWords[currentIndex - 1];
                     } else if (currentIndex === 0 && displayWords.length > 1) {
-                        // 到了第一个，循环跳到最后一个
                         prevWord = displayWords[displayWords.length - 1];
                     }
 
@@ -1242,12 +1442,11 @@
                             card.style.opacity = '0';
                         }
                         setTimeout(() => renderResult(wordCache[prevWord], false, 'left'), 150);
-                        return; // 切换了就不执行下面的弹回动画
+                        return;
                     }
                 }
             }
             
-            // 如果没有触发切换（距离不够，或已经是第一张/最后一张），卡片像弹簧一样弹回原位
             if (card) {
                 card.style.transition = 'all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
                 card.style.transform = `translateX(0) rotate(0)`;
@@ -1260,10 +1459,7 @@
             const totalPages = Math.ceil(displayWords.length / pageSize);
             if (currentHistoryPage >= totalPages) {
                 currentHistoryPage = 0;
-                // 如果是随机模式，循环一圈后重新打乱
-                if (sortOrder === 'random') {
-                    updateDisplayWords();
-                }
+                if (sortOrder === 'random') updateDisplayWords();
             }
             renderHistory();
         });
@@ -1276,11 +1472,17 @@
             document.getElementById('settings-view').classList.remove('show');
         });
 
+        hlColorPicker.addEventListener('change', (e) => {
+            highlightColor = e.target.value;
+            saveSettings();
+        });
+
         document.getElementById('btn-export').addEventListener('click', () => {
             const data = {
                 historyWords,
                 wordCache,
-                personalNotes
+                personalNotes,
+                wordHighlights // 导出也包含高亮数据
             };
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -1304,10 +1506,12 @@
                 try {
                     const data = JSON.parse(event.target.result);
                     if (data.historyWords) {
-                        if(confirm('导入将覆盖当前的生词本和备注，确认继续吗？')) {
+                        if(confirm('导入将覆盖当前的生词本、备注和高亮，确认继续吗？')) {
                             historyWords = data.historyWords || [];
                             wordCache = data.wordCache || {};
                             personalNotes = data.personalNotes || {};
+                            wordHighlights = data.wordHighlights || {};
+                            
                             saveHistory();
                             updateDisplayWords();
                             currentHistoryPage = 0;
@@ -1325,131 +1529,6 @@
                 e.target.value = ''; 
             };
             reader.readAsText(file);
-        });
-    }
-
-    // ==== GitHub Gist 同步逻辑 ====
-    function setupGistSync() {
-        const tokenInput = document.getElementById('gh-token');
-        const gistIdInput = document.getElementById('gh-gist-id');
-        const statusEl = document.getElementById('sync-status');
-        
-        // 载入保存的配置
-        tokenInput.value = localStorage.getItem('word_gh_token') || '';
-        gistIdInput.value = localStorage.getItem('word_gh_gist_id') || '';
-
-        // 监听输入以保存
-        tokenInput.addEventListener('input', () => localStorage.setItem('word_gh_token', tokenInput.value.trim()));
-        gistIdInput.addEventListener('input', () => localStorage.setItem('word_gh_gist_id', gistIdInput.value.trim()));
-
-        const getHeaders = () => ({
-            'Accept': 'application/vnd.github+json',
-            'Authorization': 'Bearer ' + tokenInput.value.trim(),
-            'X-GitHub-Api-Version': '2022-11-28'
-        });
-
-        const getSyncData = () => JSON.stringify({ historyWords, wordCache, personalNotes }, null, 2);
-
-        document.getElementById('btn-create-gist').addEventListener('click', async () => {
-            if (!tokenInput.value.trim()) return alert('请先填写 GitHub Token');
-            statusEl.textContent = '正在创建 Gist...';
-            try {
-                const res = await fetch('https://api.github.com/gists', {
-                    method: 'POST',
-                    headers: getHeaders(),
-                    body: JSON.stringify({
-                        description: '极简翻译云端备份 (吾记翻译)',
-                        public: false,
-                        files: { 'dictionary_backup.json': { content: getSyncData() } }
-                    })
-                });
-                if (!res.ok) throw new Error('创建失败，请检查 Token 权限');
-                const data = await res.json();
-                gistIdInput.value = data.id;
-                localStorage.setItem('word_gh_gist_id', data.id);
-                statusEl.textContent = '✅ 创建成功！Gist ID 已自动填入';
-                statusEl.style.color = '#34C759';
-            } catch (err) {
-                statusEl.textContent = '❌ ' + err.message;
-                statusEl.style.color = 'var(--danger)';
-            }
-        });
-
-        document.getElementById('btn-sync-up').addEventListener('click', async () => {
-            const token = tokenInput.value.trim();
-            const gistId = gistIdInput.value.trim();
-            if (!token || !gistId) return alert('请填写 Token 和 Gist ID');
-            
-            document.getElementById('btn-sync-up').textContent = '上传中...';
-            statusEl.textContent = '正在上传数据到 GitHub...';
-            statusEl.style.color = 'var(--text-second)';
-
-            try {
-                const res = await fetch(`https://api.github.com/gists/${gistId}`, {
-                    method: 'PATCH',
-                    headers: getHeaders(),
-                    body: JSON.stringify({
-                        files: { 'dictionary_backup.json': { content: getSyncData() } }
-                    })
-                });
-                if (!res.ok) throw new Error('上传失败，请检查 Token 或 Gist ID');
-                statusEl.textContent = '✅ 上传成功！' + new Date().toLocaleTimeString();
-                statusEl.style.color = '#34C759';
-            } catch (err) {
-                statusEl.textContent = '❌ ' + err.message;
-                statusEl.style.color = 'var(--danger)';
-            }
-            document.getElementById('btn-sync-up').textContent = '↑ 上传到云端';
-        });
-
-        document.getElementById('btn-sync-down').addEventListener('click', async () => {
-            const token = tokenInput.value.trim();
-            const gistId = gistIdInput.value.trim();
-            if (!token || !gistId) return alert('请填写 Token 和 Gist ID');
-            
-            if(!confirm('拉取云端数据将会覆盖当前设备上的所有生词和备注，确定拉取吗？')) return;
-
-            document.getElementById('btn-sync-down').textContent = '拉取中...';
-            statusEl.textContent = '正在从 GitHub 获取数据...';
-            statusEl.style.color = 'var(--text-second)';
-
-            try {
-                const res = await fetch(`https://api.github.com/gists/${gistId}`, {
-                    method: 'GET',
-                    headers: getHeaders()
-                });
-                if (!res.ok) throw new Error('拉取失败，请检查 Token 或 Gist ID');
-                const gistData = await res.json();
-                
-                const file = gistData.files && gistData.files['dictionary_backup.json'];
-                if (!file) throw new Error('在 Gist 中未找到词典备份文件');
-
-                let fileContent = file.content;
-                if (!fileContent || file.truncated) {
-                    const rawRes = await fetch(file.raw_url);
-                    if (!rawRes.ok) throw new Error('无法拉取备份文件原始数据');
-                    fileContent = await rawRes.text();
-                }
-                if (!fileContent) throw new Error('在 Gist 中未找到词典备份文件内容');
-
-                const data = JSON.parse(fileContent);
-                historyWords = data.historyWords || [];
-                wordCache = data.wordCache || {};
-                personalNotes = data.personalNotes || {};
-                
-                saveHistory();
-                updateDisplayWords();
-                currentHistoryPage = 0;
-                renderHistory();
-                updateUsageUI();
-
-                statusEl.textContent = '✅ 拉取成功！数据已更新';
-                statusEl.style.color = '#34C759';
-            } catch (err) {
-                statusEl.textContent = '❌ ' + err.message;
-                statusEl.style.color = 'var(--danger)';
-            }
-            document.getElementById('btn-sync-down').textContent = '↓ 从云端拉取';
         });
     }
 
@@ -1473,14 +1552,7 @@
         }
     }
 
-    function escapeHtml(str) { 
-        return String(str)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#39;"); 
-    }
+    function escapeHtml(str) { return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
     init();
 </script>
