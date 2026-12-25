@@ -1182,6 +1182,13 @@
         const btnSyncDown = document.getElementById('btn-sync-down');
         const syncStatus = document.getElementById('sync-status');
 
+        // 为了兼容以前的版本，拉取时会依次尝试这些文件名
+        const GIST_FILENAMES = [
+            'wuji_dictionary_backup.json', // 现在的标准名
+            'wuji_backup.json',            // 很早之前的可能名字
+            'dictionary_backup.json'       // 其它可能的变体
+        ];
+
         if(!ghTokenInput) return;
 
         ghTokenInput.value = localStorage.getItem('wuji_gh_token') || '';
@@ -1299,7 +1306,24 @@
                 if (!res.ok) throw new Error('拉取失败，Gist ID 可能错误');
                 const data = await res.json();
                 
-                const file = data.files['wuji_dictionary_backup.json'];
+                // 兼容逻辑：寻找第一个匹配的备份文件
+                let file = null;
+                for (const name of GIST_FILENAMES) {
+                    if (data.files[name]) {
+                        file = data.files[name];
+                        break;
+                    }
+                }
+                
+                // 极端兜底：如果都没有找到标准名字，但是这个 Gist 只有一个 JSON 文件，就直接用它
+                if (!file) {
+                    const allFiles = Object.values(data.files);
+                    const jsonFiles = allFiles.filter(f => f.filename.endsWith('.json'));
+                    if (jsonFiles.length === 1) {
+                        file = jsonFiles[0];
+                    }
+                }
+
                 if (!file) throw new Error('未找到备份文件');
                 
                 const contentStr = file.truncated ? await (await fetch(file.raw_url)).text() : file.content;
