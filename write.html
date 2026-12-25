@@ -663,9 +663,10 @@
         filteredDataCache = diaries.filter(d => {
             const catInfo = categories.find(c => c.name === d.category);
             const isPrivate = catInfo && (catInfo.password || catInfo.isEncrypted);
+            const isSoftHidden = catInfo && catInfo.hideInAll;
 
             if (currentFilterCat === '全部') {
-                if (isPrivate) return false; // 在全部列表中隐藏私密分类
+                if (isPrivate || isSoftHidden) return false; // 在全部列表中隐藏私密分类和标记为隐藏的分类
             } else {
                 if (d.category !== currentFilterCat) return false;
             }
@@ -939,7 +940,7 @@
         if (!select) return;
         let html = `<option value="全部">全部记录</option>`;
         categories.forEach(cat => {
-            const prefix = (cat.password || cat.isEncrypted) ? '🔒 ' : '';
+            const prefix = (cat.password || cat.isEncrypted) ? '🔒 ' : (cat.hideInAll ? '🙈 ' : '');
             html += `<option value="${cat.name}">${prefix}${cat.name}</option>`;
         });
         select.innerHTML = html;
@@ -1049,11 +1050,18 @@
             <div class="settings-row" style="padding: 10px 0;">
                 <input type="color" value="${cat.color}" onchange="updateCatColor(${index}, this.value)" style="border:none;width:24px;height:24px;padding:0;">
                 <input type="text" value="${cat.name}" onchange="updateCatName(${index}, this.value)" style="border:none;outline:none;flex:1;margin:0 10px;font-size:16px;">
-                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatPrivacy(${index})">${(cat.password || cat.isEncrypted) ? '🔒' : '🔓'}</button>
+                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatVisibility(${index})" title="在全部列表中隐藏">${cat.hideInAll ? '🙈' : '👁️'}</button>
+                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatPrivacy(${index})" title="私密分类">${(cat.password || cat.isEncrypted) ? '🔒' : '🔓'}</button>
                 <button class="btn-save" style="background:none;border:none;color:var(--danger)" onclick="deleteCategory(${index})">删</button>
             </div>
         `).join('');
     }
+    
+    window.toggleCatVisibility = async function(index) {
+        categories[index].hideInAll = !categories[index].hideInAll;
+        await saveCategories();
+        renderAll();
+    };
     
     async function decryptCategoryDiaries(catName, pwd) {
         let changed = false;
