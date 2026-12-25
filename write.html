@@ -1050,8 +1050,8 @@
             <div class="settings-row" style="padding: 10px 0;">
                 <input type="color" value="${cat.color}" onchange="updateCatColor(${index}, this.value)" style="border:none;width:24px;height:24px;padding:0;">
                 <input type="text" value="${cat.name}" onchange="updateCatName(${index}, this.value)" style="border:none;outline:none;flex:1;margin:0 10px;font-size:16px;">
-                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatVisibility(${index})" title="在全部列表中隐藏">${cat.hideInAll ? '🙈' : '👁️'}</button>
-                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;" onclick="toggleCatPrivacy(${index})" title="私密分类">${(cat.password || cat.isEncrypted) ? '🔒' : '🔓'}</button>
+                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;opacity:${cat.hideInAll ? '1' : '0.3'};" onclick="toggleCatVisibility(${index})" title="在全部列表中隐藏">${cat.hideInAll ? '🙈' : '👁️'}</button>
+                <button class="btn-save" style="background:none;border:none;color:var(--text-main);margin-right:10px;font-size:16px;opacity:${(cat.password || cat.isEncrypted) ? '1' : '0.3'};" onclick="toggleCatPrivacy(${index})" title="私密分类">${(cat.password || cat.isEncrypted) ? '🔒' : '🔓'}</button>
                 <button class="btn-save" style="background:none;border:none;color:var(--danger)" onclick="deleteCategory(${index})">删</button>
             </div>
         `).join('');
