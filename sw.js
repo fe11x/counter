@@ -1,4 +1,4 @@
-const CACHE_NAME = 'counter-cache-v1.3.1';
+const CACHE_NAME = 'counter-cache-v1.3.2';
 
 // 需要缓存的资源列表
 const urlsToCache = [
@@ -6,6 +6,7 @@ const urlsToCache = [
   './index.html',
   './write.html',
   './neck.html',
+  './word.html',
   './icon.png', // 你的桌面图标
   'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js',
