@@ -429,12 +429,11 @@
             <input type="datetime-local" id="diary-time-input" style="flex: 2; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--bg-body); color: var(--text-main); outline: none;">
         </div>
         <div style="display: flex; gap: 12px; padding: 8px 12px; background: var(--bg-card); border-bottom: 1px solid var(--border); overflow-x: auto; white-space: nowrap;">
-            <button id="btn-format-bold" style="background: none; border: none; font-weight: bold; font-size: 16px; color: var(--text-main); cursor: pointer;">B</button>
             <button id="btn-format-red" style="background: none; border: none; font-weight: bold; font-size: 16px; color: var(--danger); cursor: pointer;">红</button>
             <button id="btn-format-blue" style="background: none; border: none; font-weight: bold; font-size: 16px; color: #007AFF; cursor: pointer;">蓝</button>
-            <button id="btn-format-underline" style="background: none; border: none; font-size: 16px; color: var(--text-main); cursor: pointer; text-decoration: underline;">U</button>
-            <button id="btn-format-strike" style="background: none; border: none; font-size: 16px; color: var(--text-main); cursor: pointer; text-decoration: line-through;">S</button>
-            <button id="btn-format-highlight" style="background: none; border: none; font-size: 16px; color: var(--text-main); cursor: pointer; background-color: #FFD60A; padding: 0 4px; border-radius: 4px;">高亮</button>
+            <button id="btn-format-underline" style="background: none; border: none; font-weight: bold; font-size: 16px; color: var(--text-main); cursor: pointer; text-decoration: underline;">U</button>
+            <button id="btn-format-strike" style="background: none; border: none; font-weight: bold; font-size: 16px; color: var(--text-main); cursor: pointer; text-decoration: line-through;">S</button>
+            <button id="btn-format-highlight" style="background: none; border: none; font-weight: bold; font-size: 16px; color: var(--text-main); cursor: pointer; background-color: #FFD60A; padding: 0 4px; border-radius: 4px;">高亮</button>
         </div>
         <div class="editor-container">
             <textarea id="diary-input" placeholder="今天发生了什么事..."></textarea>
@@ -1278,7 +1277,6 @@
         document.getElementById('btn-settings').addEventListener('click', () => document.getElementById('settings-view').classList.add('show'));
         document.getElementById('btn-close-settings').addEventListener('click', () => document.getElementById('settings-view').classList.remove('show'));
         
-        document.getElementById('btn-format-bold').addEventListener('click', () => wrapTextareaSelection('**', '**'));
         document.getElementById('btn-format-red').addEventListener('click', () => wrapTextareaSelection('[red]', '[/red]'));
         document.getElementById('btn-format-blue').addEventListener('click', () => wrapTextareaSelection('[blue]', '[/blue]'));
         document.getElementById('btn-format-underline').addEventListener('click', () => wrapTextareaSelection('__', '__'));
@@ -1798,15 +1796,16 @@
 
     function parseFormatting(text) {
         let html = escapeHtml(text);
-        html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-        html = html.replace(/\[red\](.*?)\[\/red\]/g, '<span style="color: var(--danger);">$1</span>');
-        html = html.replace(/\[blue\](.*?)\[\/blue\]/g, '<span style="color: #007AFF;">$1</span>');
+        
+        // 只要使用了特定语法，默认自带加粗效果
+        html = html.replace(/\[red\](.*?)\[\/red\]/g, '<strong style="color: var(--danger);">$1</strong>');
+        html = html.replace(/\[blue\](.*?)\[\/blue\]/g, '<strong style="color: #007AFF;">$1</strong>');
         // Parse Underline: __text__
-        html = html.replace(/__(.*?)__/g, '<u>$1</u>');
+        html = html.replace(/__(.*?)__/g, '<u style="font-weight: bold;">$1</u>');
         // Parse Strikethrough: ~~text~~
-        html = html.replace(/~~(.*?)~~/g, '<del>$1</del>');
+        html = html.replace(/~~(.*?)~~/g, '<del style="font-weight: bold;">$1</del>');
         // Parse Highlight: ==text==
-        html = html.replace(/==(.*?)==/g, '<mark style="background-color: #FFD60A; border-radius: 2px; padding: 0 2px;">$1</mark>');
+        html = html.replace(/==(.*?)==/g, '<mark style="background-color: #FFD60A; border-radius: 2px; padding: 0 2px; font-weight: bold;">$1</mark>');
         
         // 自动识别 URL 并渲染为图片或超链接
         html = html.replace(/(https?:\/\/[^\s<]+)/ig, function(match) {
