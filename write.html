@@ -985,7 +985,7 @@
     window.openReaderView = function(id) {
         const diary = diaries.find(d => d.id === id);
         if (!diary) return;
-        document.getElementById('reader-content').innerHTML = parseFormatting(diary.content);
+        document.getElementById('reader-content').innerHTML = parseFormatting(diary.content, true);
         
         const imgContainer = document.getElementById('reader-images');
         if (diary.images && diary.images.length > 0) {
@@ -1794,7 +1794,7 @@
     }
     function escapeHtml(str) { return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
-    function parseFormatting(text) {
+    function parseFormatting(text, isReaderView = false) {
         let html = escapeHtml(text);
         
         // 只要使用了特定语法，默认自带加粗效果
@@ -1811,7 +1811,13 @@
         html = html.replace(/(https?:\/\/[^\s<]+)/ig, function(match) {
             // 判断是否是常见图片格式 (包含可能带的 ? 参数)
             if (match.match(/\.(png|jpe?g|gif|webp|svg)(?:\?.*)?$/i)) {
-                return `<img src="${match}" style="max-width: 100%; border-radius: 8px; margin-top: 8px; cursor: pointer; display: block;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
+                if (isReaderView) {
+                    // 阅读视图中，图片横向占满
+                    return `<img src="${match}" style="width: 100%; border-radius: 12px; margin-top: 16px; cursor: pointer; display: block;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
+                } else {
+                    // 列表视图中：方案2（与本地图片一样的缩略图样式）
+                    return `<img src="${match}" style="height: 100px; max-width: 100%; object-fit: cover; border-radius: 8px; margin-top: 8px; cursor: pointer; display: inline-block; vertical-align: top; margin-right: 8px;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
+                }
             }
             // 否则作为普通可点击链接
             return `<a href="${match}" target="_blank" style="color: #007AFF; text-decoration: underline;" onclick="event.stopPropagation();">${match}</a>`;
