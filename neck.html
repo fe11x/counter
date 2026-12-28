@@ -286,6 +286,86 @@
             return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
+
+    function parseFormatting(text, isReaderView = false) {
+        if (!text) return '';
+        let html = escapeHtml(text);
+        
+        // 只要使用了特定语法，默认自带加粗效果
+        html = html.replace(/\[red\](.*?)\[\/red\]/g, '<strong style="color: var(--danger, #FF3B30);">$1</strong>');
+        html = html.replace(/\[blue\](.*?)\[\/blue\]/g, '<strong style="color: #007AFF;">$1</strong>');
+        html = html.replace(/\[green\](.*?)\[\/green\]/g, '<strong style="color: #34C759;">$1</strong>');
+        html = html.replace(/\[orange\](.*?)\[\/orange\]/g, '<strong style="color: #FF9500;">$1</strong>');
+        html = html.replace(/\[purple\](.*?)\[\/purple\]/g, '<strong style="color: #AF52DE;">$1</strong>');
+        // Parse Underline: __text__
+        html = html.replace(/__(.*?)__/g, '<u style="font-weight: bold;">$1</u>');
+        // Parse Strikethrough: ~~text~~
+        html = html.replace(/~~(.*?)~~/g, '<del style="font-weight: bold;">$1</del>');
+        // Parse Highlight: ==text==
+        html = html.replace(/==(.*?)==/g, '<mark style="background-color: #FFD60A; border-radius: 2px; padding: 0 2px; font-weight: bold;">$1</mark>');
+        
+        // 自动识别 URL 并渲染为图片或超链接
+        html = html.replace(/(https?:\/\/[^\s<]+)/ig, function(match) {
+            // 判断是否是常见图片格式 (包含可能带的 ? 参数)
+            if (match.match(/\.(png|jpe?g|gif|webp|svg)(?:\?.*)?$/i)) {
+                if (isReaderView) {
+                    // 阅读视图中，图片横向占满
+                    return `<img src="${match}" style="width: 100%; border-radius: 12px; margin-top: 12px; display: block; cursor: pointer;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
+                } else {
+                    // 列表视图中：方案2（与本地图片一样的缩略图样式）
+                    return `<img src="${match}" style="height: 80px; max-width: 100%; object-fit: cover; border-radius: 8px; margin-top: 8px; display: inline-block; vertical-align: top; margin-right: 8px; cursor: pointer;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
+                }
+            }
+            // 否则作为普通可点击链接
+            return `<a href="${match}" target="_blank" style="color: #007AFF; text-decoration: underline;" onclick="event.stopPropagation();">${match}</a>`;
+        });
+        
+        // 渲染换行
+        html = html.replace(/\n/g, '<br>');
+        
+        return html;
+    }
+
+    window.wrapTextareaSelection = function(textareaId, prefix, suffix) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea) return;
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const text = textarea.value;
+        const selectedText = text.substring(start, end);
+        
+        textarea.value = text.substring(0, start) + prefix + selectedText + suffix + text.substring(end);
+        
+        // Update data
+        const nodeId = textareaId.split('_')[1];
+        updateNodeData(nodeId, 'description', textarea.value);
+        
+        // Restore selection
+        textarea.focus();
+        textarea.selectionStart = start + prefix.length;
+        textarea.selectionEnd = start + prefix.length + selectedText.length;
+    };
+    
+    window.editingDescSet = new Set();
+    window.descEditCache = {};
+    window.toggleDescEdit = function(id, cancel = false) {
+        if (window.editingDescSet.has(id)) {
+            // Closing
+            if (cancel && window.descEditCache[id] !== undefined) {
+                // Restore original value if cancelled
+                updateNodeData(id, 'description', window.descEditCache[id]);
+            }
+            window.editingDescSet.delete(id);
+            delete window.descEditCache[id];
+        } else {
+            // Opening
+            window.descEditCache[id] = workflowData.nodes[id].description || '';
+            window.editingDescSet.add(id);
+        }
+        renderEditorUI();
+    };
+
+
         // --- 4. 核心数据存储逻辑 ---
         function loadData() {
             const savedData = localStorage.getItem('myWorkflows');
@@ -838,12 +918,48 @@
                 <div class="mb-3">
                     <div class="flex justify-between items-center mb-1">
                         <label class="block text-xs font-bold text-gray-600">执行要领 / 描述</label>
-                        <button onclick="document.getElementById('input_${id}_file').click()" class="text-xs text-blue-500 hover:text-blue-700 font-bold flex items-center bg-blue-50 px-2 py-1 rounded" title="插入图片">
-                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> 插入图片
+                        ${!(window.editingDescSet && window.editingDescSet.has(id)) ? `
+                        <button type="button" onclick="toggleDescEdit('${id}')" class="text-xs text-blue-500 hover:text-blue-700 font-bold flex items-center bg-blue-50 px-2 py-1 rounded transition" title="编辑描述">
+                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg> 编辑
                         </button>
-                        <input type="file" id="input_${id}_file" accept="image/*" class="hidden" onchange="uploadActionImage(this, '${id}')">
+                        ` : `
+                        <div class="flex gap-2">
+                            <button type="button" onclick="toggleDescEdit('${id}', true)" class="text-xs text-gray-500 hover:text-gray-700 font-bold px-2 py-1 bg-gray-100 rounded transition" title="放弃修改">取消</button>
+                            <button type="button" onclick="toggleDescEdit('${id}', false)" class="text-xs text-blue-600 hover:text-blue-800 font-bold px-2 py-1 bg-blue-100 rounded transition" title="保存并收起">完成</button>
+                        </div>
+                        `}
                     </div>
-                    <textarea id="input_${id}_desc" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition" rows="3" oninput="updateNodeData('${id}', 'description', this.value)">${escapeHtml(node.description)}</textarea>
+                    
+                    ${!(window.editingDescSet && window.editingDescSet.has(id)) ? `
+                    <!-- 预览模式 -->
+                    <div id="desc_preview_${id}" class="w-full border border-transparent bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm text-gray-700" style="min-height: 2.5rem;">
+                        ${node.description ? parseFormatting(node.description, true) : '<span class="text-gray-400 italic">暂无描述，点击上方编辑按钮添加...</span>'}
+                    </div>
+                    ` : `
+                    <!-- 编辑模式 -->
+                    <div id="desc_edit_${id}" class="animate-[fadeIn_0.2s_ease-out]">
+                        <!-- 工具栏 -->
+                        <div class="flex items-center gap-1 sm:gap-2 mb-2 overflow-x-auto pb-1" style="scrollbar-width: none;">
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '[red]', '[/red]')" class="text-xs font-bold px-1.5 py-1 text-red-500 hover:bg-red-50 rounded flex-shrink-0">红</button>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '[blue]', '[/blue]')" class="text-xs font-bold px-1.5 py-1 text-blue-500 hover:bg-blue-50 rounded flex-shrink-0">蓝</button>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '[green]', '[/green]')" class="text-xs font-bold px-1.5 py-1 text-green-500 hover:bg-green-50 rounded flex-shrink-0">绿</button>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '[orange]', '[/orange]')" class="text-xs font-bold px-1.5 py-1 text-orange-500 hover:bg-orange-50 rounded flex-shrink-0">橙</button>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '[purple]', '[/purple]')" class="text-xs font-bold px-1.5 py-1 text-purple-500 hover:bg-purple-50 rounded flex-shrink-0">紫</button>
+                            <div class="w-px h-3 bg-gray-300 mx-0.5 flex-shrink-0"></div>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '__', '__')" class="text-xs font-bold px-1.5 py-1 hover:bg-gray-200 rounded flex-shrink-0" style="text-decoration: underline;">U</button>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '~~', '~~')" class="text-xs font-bold px-1.5 py-1 hover:bg-gray-200 rounded flex-shrink-0" style="text-decoration: line-through;">S</button>
+                            <button type="button" onclick="wrapTextareaSelection('input_${id}_desc', '==', '==')" class="text-xs font-bold px-1.5 py-1 bg-yellow-200 hover:bg-yellow-300 rounded flex-shrink-0">高亮</button>
+                            
+                            <div class="flex-grow min-w-[10px]"></div>
+                            
+                            <button type="button" onclick="document.getElementById('input_${id}_file').click()" class="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center bg-blue-100 hover:bg-blue-200 px-2.5 py-1 rounded transition whitespace-nowrap flex-shrink-0" title="插入图片">
+                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> 传图
+                            </button>
+                            <input type="file" id="input_${id}_file" accept="image/*" class="hidden" onchange="uploadActionImage(this, '${id}')">
+                        </div>
+                        <textarea id="input_${id}_desc" class="w-full border border-blue-200 bg-white p-2 sm:p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 transition shadow-inner" rows="4" placeholder="在此处输入执行描述，支持图片URL和高亮语法..." oninput="updateNodeData('${id}', 'description', this.value)">${escapeHtml(node.description || '')}</textarea>
+                    </div>
+                    `}
                 </div>
 
                 
@@ -1083,7 +1199,7 @@
                 const result = await res.json();
                 
                 const imgUrl = result.data.url;
-                const mdStr = `\n![image](${imgUrl})`;
+                const mdStr = '\n' + imgUrl;
                 
                 const descInput = document.getElementById(`input_${nodeId}_desc`);
                 descInput.value = (descInput.value + mdStr).trim();
@@ -1271,17 +1387,11 @@
             
             let descHtml = '';
             if (descText) {
-                let parsedHtml = escapeHtml(descText);
-                
-                // Parse markdown images into inline images
-                const mdImageRegex = /!\[.*?\]\((.*?)\)/g;
-                parsedHtml = parsedHtml.replace(mdImageRegex, (match, url) => {
-                    return `<img src="${url}" alt="image" class="rounded-lg shadow-sm max-h-32 object-contain bg-white border border-gray-200 my-2 cursor-pointer inline-block" onclick="openImageViewer('${url}'); event.stopPropagation();" onerror="this.onerror=null; this.outerHTML='<span class=\'text-xs text-red-400 p-1 border border-red-200 rounded bg-red-50\'>图片加载失败</span>';">`;
-                });
+                let parsedHtml = parseFormatting(descText, true);
 
                 descHtml = `
                     <div class="bg-gray-50 border border-gray-100 rounded-xl p-3 sm:p-4 mb-3 sm:mb-4 text-left transition-all">
-                        <div class="desc-content text-gray-600 text-sm whitespace-pre-line transition-all duration-300 leading-relaxed">${parsedHtml}</div>
+                        <div class="desc-content text-gray-600 text-sm transition-all duration-300 leading-relaxed">${parsedHtml}</div>
                     </div>
                 `;
             }
