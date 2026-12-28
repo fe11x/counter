@@ -462,7 +462,7 @@
                     <button id="btn-create-gist" class="btn-save" style="background:var(--bg-body); padding:8px 12px; border-radius:8px; border:1px solid var(--border); white-space:nowrap; cursor:pointer;">建新 Gist</button>
                 </div>
                 <div style="margin-top: 10px;">
-                    <input type="text" id="gh-repo" class="sync-input" placeholder="公开图床仓库 (可选，格式: username/repo)">
+                    <input type="text" id="imgbb-key" class="sync-input" placeholder="ImgBB API Key (可选，用于图床上传)">
                 </div>
                 <div style="display:flex; gap:10px; margin-top:16px;">
                     <button id="btn-sync-up" class="sheet-item" style="text-align:center; padding:10px; border-radius:8px; border:1px solid var(--border); color:var(--text-main); background:var(--bg-body);">↑ 上传到云端</button>
@@ -1419,18 +1419,18 @@
     function setupGistSync() {
         const tokenInput = document.getElementById('gh-token');
         const gistIdInput = document.getElementById('gh-gist-id');
-        const repoInput = document.getElementById('gh-repo');
+        const imgbbKeyInput = document.getElementById('imgbb-key');
         const statusEl = document.getElementById('sync-status');
         
         // 载入保存的配置
         tokenInput.value = localStorage.getItem('write_gh_token') || '';
         gistIdInput.value = localStorage.getItem('write_gh_gist_id') || '';
-        if (repoInput) repoInput.value = localStorage.getItem('write_gh_repo') || '';
+        if (imgbbKeyInput) imgbbKeyInput.value = localStorage.getItem('write_imgbb_key') || '';
 
         // 监听输入以保存
         tokenInput.addEventListener('input', () => localStorage.setItem('write_gh_token', tokenInput.value.trim()));
         gistIdInput.addEventListener('input', () => localStorage.setItem('write_gh_gist_id', gistIdInput.value.trim()));
-        if (repoInput) repoInput.addEventListener('input', () => localStorage.setItem('write_gh_repo', repoInput.value.trim()));
+        if (imgbbKeyInput) imgbbKeyInput.addEventListener('input', () => localStorage.setItem('write_imgbb_key', imgbbKeyInput.value.trim()));
         gistIdInput.addEventListener('input', () => localStorage.setItem('write_gh_gist_id', gistIdInput.value.trim()));
 
         const getHeaders = window.getGhHeaders;
@@ -1726,28 +1726,21 @@
         const c = document.getElementById('write-images-container');
         if (!c) return;
         
-        const hasRepo = !!localStorage.getItem('write_gh_repo');
+        const hasImgbb = !!localStorage.getItem('write_imgbb_key');
         
         c.innerHTML = currentWriteImages.map((b64, i) => `
             <div style="position:relative; width: 60px; height: 60px; flex-shrink: 0; margin-top: 10px; margin-bottom: 20px;">
                 <img src="${b64}" onclick="openImageViewer('${b64}')" style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;">
                 <button onclick="currentWriteImages.splice(${i}, 1); renderWriteImages(); event.stopPropagation();" style="position:absolute; top:-5px; right:-5px; background:var(--danger); color:white; border:none; border-radius:50%; width:20px; height:20px; font-size:12px; cursor:pointer; z-index: 10;">×</button>
-                ${hasRepo ? `<button onclick="uploadToGithubRepo(${i}, this); event.stopPropagation();" style="position:absolute; bottom:-20px; left:50%; transform:translateX(-50%); background:var(--bg-body); color:var(--primary); border:1px solid var(--border); border-radius:10px; padding:2px 6px; font-size:10px; cursor:pointer; white-space:nowrap; box-shadow:var(--shadow);">☁️ 公开</button>` : ''}
+                ${hasImgbb ? `<button onclick="uploadToImgbb(${i}, this); event.stopPropagation();" style="position:absolute; bottom:-20px; left:50%; transform:translateX(-50%); background:var(--bg-body); color:var(--primary); border:1px solid var(--border); border-radius:10px; padding:2px 6px; font-size:10px; cursor:pointer; white-space:nowrap; box-shadow:var(--shadow);">☁️ 公开</button>` : ''}
             </div>
         `).join('');
     }
 
-    window.uploadToGithubRepo = async function(index, btnElement) {
+    window.uploadToImgbb = async function(index, btnElement) {
         const b64 = currentWriteImages[index];
-        const token = localStorage.getItem('write_gh_token');
-        const repo = localStorage.getItem('write_gh_repo');
-        if (!token || !repo) return alert('请先在设置中配置 GitHub Token 和公开图床仓库 (username/repo)');
-        
-        // 生成唯一文件名
-        const timestamp = new Date().getTime();
-        const randomStr = Math.random().toString(36).substring(2, 8);
-        const filename = `wuji_${timestamp}_${randomStr}.jpg`;
-        const path = `images/${filename}`;
+        const imgbbKey = localStorage.getItem('write_imgbb_key');
+        if (!imgbbKey) return alert('请先在设置中配置 ImgBB API Key');
         
         // 提取纯 base64 数据
         const base64Data = b64.replace(/^data:image\/(png|jpg|jpeg|gif|webp);base64,/, "");
@@ -1760,27 +1753,21 @@
         }
 
         try {
-            const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
-                method: 'PUT',
-                headers: {
-                    'Accept': 'application/vnd.github+json',
-                    'Authorization': 'Bearer ' + token,
-                    'X-GitHub-Api-Version': '2022-11-28',
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    message: `Upload image ${filename} via Wuji`,
-                    content: base64Data
-                })
+            const formData = new FormData();
+            formData.append('image', base64Data);
+
+            const res = await fetch(`https://api.imgbb.com/1/upload?key=${imgbbKey}`, {
+                method: 'POST',
+                body: formData
             });
             
             if (!res.ok) {
                 const errData = await res.json().catch(() => ({}));
-                throw new Error(`上传失败(${res.status}): ${errData.message || '请检查仓库名拼写和Token是否包含repo权限'}`);
+                throw new Error(`上传失败(${res.status}): ${errData.error?.message || '请检查 ImgBB API Key 是否正确'}`);
             }
-            
-            // 使用 jsdelivr CDN 链接加速访问
-            const cdnUrl = `https://raw.githubusercontent.com/${repo}/refs/heads/main/${path}`;
+
+            const data = await res.json();
+            const imageUrl = data.data.url;
             
             // 从暂存区移除
             currentWriteImages.splice(index, 1);
@@ -1799,7 +1786,7 @@
                 }
                 
                 const text = textarea.value;
-                const insertText = `\n${cdnUrl}\n`;
+                const insertText = `\n${imageUrl}\n`;
                 
                 textarea.value = text.substring(0, start) + insertText + text.substring(end);
                 
