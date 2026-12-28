@@ -35,7 +35,10 @@
             </h1>
         </div>
         
-        <div class="flex items-center flex-shrink-0 ml-2 space-x-2">
+        <div class="flex items-center flex-shrink-0 ml-2 space-x-2 sm:space-x-3">
+            <button id="btn-header-settings" onclick="switchView('settings')" class="p-2 text-gray-500 hover:text-gray-700 bg-transparent hover:bg-gray-100 rounded-full transition flex items-center justify-center hidden" title="云端同步设置">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            </button>
             <div id="header-actions" class="space-x-1 sm:space-x-2 flex items-center hidden">
                 <div id="save-msg" class="text-green-600 text-xs sm:text-sm mr-2 font-bold hidden transition-opacity">✅ 已保存</div>
                 <button id="btn-editor" onclick="switchView('editor')" class="px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-200 hover:bg-gray-300 text-xs sm:text-sm font-bold transition">编排</button>
@@ -61,15 +64,7 @@
                     <h2 class="text-xl sm:text-2xl font-black text-gray-800 tracking-tight">所有训练计划</h2>
                     <p class="text-xs sm:text-sm text-gray-500 mt-1">选择一个工作流开始执行，或者创建新的计划。</p>
                 </div>
-                <div class="flex flex-row space-x-2 w-full sm:w-auto">
-                    <button onclick="switchView('settings')" class="flex-1 sm:flex-none px-3 py-2 sm:px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold text-sm sm:text-base rounded-lg shadow-sm transition flex justify-center items-center" title="云端同步设置">
-                        <svg class="w-4 h-4 sm:w-5 sm:h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> 同步
-                    </button>
-                    <button onclick="createNewWorkflow()" class="flex-1 sm:flex-none px-3 py-2 sm:px-5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm sm:text-base rounded-lg shadow transition flex justify-center items-center">
-                        <svg class="w-4 h-4 sm:w-5 sm:h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg> 新建计划
-                    </button>
                 </div>
-            </div>
             <div id="home-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                 <!-- 动态注入首页卡片 -->
             </div>
@@ -372,6 +367,12 @@
             stopTimer();
             const headerTimerBtn = document.getElementById('header-timer-btn');
             if (headerTimerBtn) headerTimerBtn.classList.add('hidden');
+            
+            const fabAdd = document.getElementById('btn-fab-add');
+            const headerSettings = document.getElementById('btn-header-settings');
+            if (fabAdd) fabAdd.classList.add('hidden');
+            if (headerSettings) headerSettings.classList.add('hidden');
+            
             viewHome.classList.add('hidden');
             viewEditor.classList.add('hidden');
             viewEditor.classList.remove('flex');
@@ -385,6 +386,8 @@
                 callStack = [];
                 btnBack.classList.add('hidden');
                 headerActions.classList.add('hidden');
+                if (fabAdd) fabAdd.classList.remove('hidden');
+                if (headerSettings) headerSettings.classList.remove('hidden');
                 headerTitle.innerHTML = `<svg class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg><span class="truncate">我的健身库</span>`;
                 viewHome.classList.remove('hidden');
                 renderHomeUI();
@@ -392,6 +395,7 @@
             } else if (view === 'editor') {
                 btnBack.classList.remove('hidden');
                 headerActions.classList.remove('hidden');
+                if (headerSettings) headerSettings.classList.remove('hidden');
                 headerTitle.innerHTML = `<span class="text-gray-400 font-normal hidden sm:inline">编辑：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
                 
                 document.getElementById('btn-editor').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 text-white text-xs sm:text-sm font-bold transition shadow-md";
@@ -1341,10 +1345,18 @@ runnerContent.innerHTML = `
         }
 
         // --- 启动应用 ---
-        loadData();
-        switchView('home');
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            switchView('home');
+        });
 
     </script>
+
+    
+    <!-- 悬浮新建按钮 (FAB) -->
+    <button id="btn-fab-add" onclick="createNewWorkflow()" class="fixed bottom-6 right-6 sm:bottom-10 sm:right-10 w-14 h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-xl transition-all flex items-center justify-center transform hover:scale-105 z-40 hidden" title="新建计划">
+        <svg class="w-6 h-6 sm:w-8 sm:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+    </button>
 
     <!-- Image Viewer Modal -->
     <div id="image-viewer" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center opacity-0 transition-opacity duration-300" onclick="closeImageViewer()">
