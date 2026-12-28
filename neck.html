@@ -228,26 +228,37 @@
         const viewRunner = document.getElementById('view-runner');
         // 添加手势返回与跳过
         let touchStartX = 0;
+        let touchStartY = 0;
         let touchEndX = 0;
+        let touchEndY = 0;
+        
         viewRunner.addEventListener('touchstart', e => {
             touchStartX = e.changedTouches[0].screenX;
-        });
+            touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
+        
         viewRunner.addEventListener('touchend', e => {
             touchEndX = e.changedTouches[0].screenX;
+            touchEndY = e.changedTouches[0].screenY;
             handleSwipe();
-        });
+        }, { passive: true });
+        
         function handleSwipe() {
-            const diff = touchEndX - touchStartX;
-            if (Math.abs(diff) > 50) { // swipe threshold
-                if (diff < 0) {
-                    // Swipe left -> Skip / Next
+            const diffX = touchEndX - touchStartX;
+            const diffY = touchEndY - touchStartY;
+            
+            // 只有当水平滑动距离大于垂直滑动距离，且水平滑动距离超过 50 像素时，才判定为有效的左右滑动
+            // 这可以防止用户上下滚动时误触左/右滑跳过
+            if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 50) {
+                if (diffX < 0) {
+                    // 左滑 -> 跳过 / 下一步
                     let nextId = '';
                     if (workflowData.nodes && workflowData.nodes[currentNodeId]) {
                         nextId = workflowData.nodes[currentNodeId].next;
                     }
                     if (nextId) nextNode(nextId);
                 } else {
-                    // Swipe right -> Back
+                    // 右滑 -> 返回上一步
                     prevNode();
                 }
             }
