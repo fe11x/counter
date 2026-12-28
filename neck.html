@@ -103,6 +103,18 @@
         <div id="view-settings" class="w-full max-w-2xl bg-white p-5 sm:p-8 rounded-2xl shadow-xl border border-gray-50 mt-4 hidden mx-auto">
             <div class="mb-8">
                 <h2 class="text-xl sm:text-2xl font-black text-gray-800 mb-4">通用偏好</h2>
+                <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200 mb-4">
+                    <div>
+                        <div class="font-bold text-gray-700 text-sm sm:text-base">完成后自动跳转</div>
+                        <div class="text-xs text-gray-500 mt-1">倒计时结束后自动跳到下一个动作</div>
+                    </div>
+                    <div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="setting_auto_jump" class="sr-only peer" onchange="updateAutoJump(this.checked)">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+                </div>
                 <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
                     <div>
                         <div class="font-bold text-gray-700 text-sm sm:text-base">自动跳转间隔时间</div>
@@ -212,6 +224,7 @@
         let saveTimeout = null;
         let mermaidTimeout = null;
         let autoNextInterval = 3;
+        let autoJumpEnabled = true;
         let callStack = []; // 用于记录子计划调用的返回路径
         let historyStack = []; // 记录手势返回的完整状态
         let isTimerPaused = false;
@@ -296,6 +309,11 @@
             if (isNaN(autoNextInterval)) autoNextInterval = 3;
             const intInput = document.getElementById('setting_auto_interval');
             if(intInput) intInput.value = autoNextInterval;
+            
+            const savedAutoJump = localStorage.getItem('setting_autoJump');
+            autoJumpEnabled = savedAutoJump !== 'false'; // default to true
+            const chkJump = document.getElementById('setting_auto_jump');
+            if (chkJump) chkJump.checked = autoJumpEnabled;
         }
 
         window.toggleTimerPause = function(isLoop = false) {
@@ -345,6 +363,11 @@
         window.updateAutoInterval = function(val) {
             autoNextInterval = parseInt(val) || 0;
             localStorage.setItem('setting_autoInterval', autoNextInterval);
+        }
+
+        window.updateAutoJump = function(checked) {
+            autoJumpEnabled = checked;
+            localStorage.setItem('setting_autoJump', autoJumpEnabled);
         }
 
         function saveAll() {
@@ -1215,16 +1238,26 @@
 
                 timeRemaining = autoNextInterval > 0 ? autoNextInterval : 2;
                 runnerContent.innerHTML += `<div id="loop-text-container" class="mt-6 text-sm font-bold text-gray-400 cursor-pointer select-none transition-colors" onclick="toggleTimerPause(true)">将在 <span id="loop-countdown" class="text-amber-500">${timeRemaining}</span> 秒后自动开始... <span id="loop-status-text">(点击可暂停)</span></div>`;
-                timerInterval = setInterval(() => {
-                    if (isLoopTimerPaused) return;
-                    timeRemaining--;
-                    const display = document.getElementById('loop-countdown');
-                    if(display) display.innerText = timeRemaining;
-                    if(timeRemaining <= 0) {
-                        stopTimer();
-                        nextNode(node.loopTarget);
+                if (autoJumpEnabled) {
+                    timerInterval = setInterval(() => {
+                        if (isLoopTimerPaused) return;
+                        timeRemaining--;
+                        const display = document.getElementById('loop-countdown');
+                        if(display) display.innerText = timeRemaining;
+                        if(timeRemaining <= 0) {
+                            stopTimer();
+                            nextNode(node.loopTarget);
+                        }
+                    }, 1000);
+                } else {
+                    const statusText = document.getElementById('loop-status-text');
+                    const textContainer = document.getElementById('loop-text-container');
+                    if (textContainer) {
+                        textContainer.innerHTML = '<span class="text-green-500">点击下方按钮或左滑开始执行...</span>';
+                        textContainer.onclick = null;
+                        textContainer.classList.remove('cursor-pointer');
                     }
-                }, 1000);
+                }
             } else {
                 // 循环结束，重置计数器以便下次可能再次进入该循环节点
                 loopCounters[currentNodeId] = 0;
@@ -1260,14 +1293,14 @@ runnerContent.innerHTML = `
                 
                 ${descHtml}
                 
-                ${node.duration === 0 ? `
+                ${(node.duration === 0 && autoJumpEnabled) ? `
                 <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition">
                     ✔ 完成，下一步
                 </button>
                 ` : ''}
             `;
 
-            if (node.duration > 0) {
+            if (node.duration > 0 && autoJumpEnabled) {
                 timeRemaining = node.duration;
                 const totalTime = node.duration;
 
@@ -1293,7 +1326,20 @@ runnerContent.innerHTML = `
 
                     if (timeRemaining <= 0) {
                         stopTimer();
-                        if (autoNextInterval > 0) {
+                        if (!autoJumpEnabled) {
+                            headerTimerText.innerText = '已完成';
+                            headerTimerText.setAttribute('data-is-resting', 'true');
+                            headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-green-50 text-green-700 text-xs sm:text-sm font-bold transition border border-green-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
+                            headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-green-200 transition-all duration-1000 ease-linear z-0";
+                            headerTimerBar.style.width = '100%';
+                            
+                            // 渲染出一个下一步按钮
+                            const btnHtml = `
+                            <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition fade-enter-active">
+                                ✔ 完成，进入下一步
+                            </button>`;
+                            runnerContent.insertAdjacentHTML('beforeend', btnHtml);
+                        } else if (autoNextInterval > 0) {
                             let rest = autoNextInterval;
                             headerTimerText.innerText = '休息 ' + rest + 's';
                             headerTimerText.setAttribute('data-is-resting', 'true');
