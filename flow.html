@@ -683,6 +683,29 @@
             'purple': { bg: 'bg-purple-50', border: 'border-purple-200', text: 'text-purple-900', dot: 'bg-purple-400' }
         };
 
+        window.toggleColorPicker = function(id, event) {
+            if(event) event.stopPropagation();
+            const picker = document.getElementById('color-picker-' + id);
+            const isHidden = picker.classList.contains('hidden');
+            
+            // Hide all other pickers
+            document.querySelectorAll('.color-picker-popup').forEach(p => p.classList.add('hidden'));
+            
+            if(isHidden) {
+                picker.classList.remove('hidden');
+            }
+        };
+
+        // Add global click listener to close pickers if clicking outside
+        if(!window.colorPickerListenerAdded) {
+            document.addEventListener('click', (e) => {
+                if(!e.target.closest('.color-picker-container')) {
+                    document.querySelectorAll('.color-picker-popup').forEach(p => p.classList.add('hidden'));
+                }
+            });
+            window.colorPickerListenerAdded = true;
+        }
+
         function renderHomeUI() {
             let html = '';
             const entries = normalizeOrders();
@@ -693,33 +716,40 @@
                 const isFirst = index === 0;
                 const isLast = index === entries.length - 1;
                 
-                let colorPickerHtml = '<div class="flex space-x-1.5 mt-3 mb-1 opacity-0 group-hover:opacity-100 transition-opacity">';
+                let colorPickerHtml = '<div id="color-picker-' + id + '" class="color-picker-popup hidden absolute right-0 top-full mt-2 bg-white border border-gray-100 shadow-xl rounded-xl p-2 z-20 flex space-x-2 w-max origin-top-right animate-[fadeIn_0.15s_ease-out]">';
                 Object.keys(colorThemes).forEach(c => {
-                    const activeRing = cName === c ? 'ring-2 ring-offset-1 ring-gray-400' : '';
-                    colorPickerHtml += `<button onclick="setWorkflowColor('${id}', '${c}')" class="w-3.5 h-3.5 rounded-full ${colorThemes[c].dot} ${activeRing} hover:scale-110 transition"></button>`;
+                    const activeRing = cName === c ? 'ring-2 ring-offset-2 ring-blue-400' : '';
+                    colorPickerHtml += `<button onclick="setWorkflowColor('${id}', '${c}')" class="w-5 h-5 rounded-full ${colorThemes[c].dot} ${activeRing} hover:scale-110 transition shadow-sm"></button>`;
                 });
                 colorPickerHtml += '</div>';
 
                 html += `
                 <div class="${theme.bg} p-5 sm:p-6 rounded-2xl shadow-sm border ${theme.border} hover:shadow-md transition relative group flex flex-col justify-between">
                     <div>
-                        <div class="absolute top-4 right-4 flex space-x-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition">
-                            <button onclick="moveWorkflow('${id}', -1)" class="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed" ${isFirst ? 'disabled' : ''} title="向前移动">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <div class="absolute top-4 right-4 flex space-x-1 opacity-100 sm:opacity-0 group-hover:opacity-100 transition items-center color-picker-container z-10">
+                            <button onclick="moveWorkflow('${id}', -1)" class="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full disabled:opacity-30 disabled:cursor-not-allowed transition" ${isFirst ? 'disabled' : ''} title="向前移动">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                             </button>
-                            <button onclick="moveWorkflow('${id}', 1)" class="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed" ${isLast ? 'disabled' : ''} title="向后移动">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                            <button onclick="moveWorkflow('${id}', 1)" class="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full disabled:opacity-30 disabled:cursor-not-allowed transition" ${isLast ? 'disabled' : ''} title="向后移动">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                             </button>
-                            <button onclick="deleteWorkflow('${id}')" class="p-1 text-gray-400 hover:text-red-500 ml-1" title="删除计划">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            
+                            <div class="relative">
+                                <button onclick="toggleColorPicker('${id}', event)" class="p-1.5 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-full transition ml-1" title="更改主题色">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg>
+                                </button>
+                                ${colorPickerHtml}
+                            </div>
+
+                            <button onclick="deleteWorkflow('${id}')" class="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full ml-1 transition" title="删除计划">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                             </button>
                         </div>
-                        <h3 class="text-lg sm:text-xl font-bold mb-2 ${theme.text} pr-20">${escapeHtml(wf.name)}</h3>
-                        <p class="text-xs sm:text-sm text-gray-500 mb-1 flex items-center">
+                        <h3 class="text-lg sm:text-xl font-bold mb-2 ${theme.text} pr-32">${escapeHtml(wf.name)}</h3>
+                        <p class="text-xs sm:text-sm text-gray-500 mb-2 flex items-center">
                             <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
                             共包含 ${nodeCount} 个节点
                         </p>
-                        ${colorPickerHtml}
                     </div>
                     <div class="flex space-x-2 sm:space-x-3 mt-4">
                         <button onclick="openRunner('${id}')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 sm:py-2.5 rounded-lg font-bold text-sm sm:text-base transition flex justify-center items-center shadow-sm">
