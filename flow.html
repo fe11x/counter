@@ -1633,6 +1633,18 @@
                     currentWfId = ret.wfId;
                     workflowData = allWorkflows[currentWfId].data;
                     currentNodeId = ret.nextNodeId;
+                    
+                    // 子流程结束：清理子流程残留的局部变量
+                    for (let key in runtimeState) {
+                        if (key.startsWith('_')) delete runtimeState[key];
+                    }
+                    // 恢复父流程原本的局部变量
+                    if (ret.localVars) {
+                        for (let k in ret.localVars) {
+                            runtimeState[k] = ret.localVars[k];
+                        }
+                    }
+
                     renderNode();
                     return;
                 }
@@ -1709,13 +1721,24 @@
         }
 
         function renderSubflowRunner(node) {
-            // 压栈当前状态，以便子计划执行完毕后回来
-            callStack.push({ wfId: currentWfId, nextNodeId: node.next || 'end' });
+            // 提取父流程当前的“局部变量”（以 _ 开头）并从全局环境中暂时移除
+            let localVars = {};
+            for (let key in runtimeState) {
+                if (key.startsWith('_')) {
+                    localVars[key] = runtimeState[key];
+                    delete runtimeState[key];
+                }
+            }
+
+            // 压栈当前状态，携带父流程的局部变量，以便子计划执行完毕后恢复
+            callStack.push({ wfId: currentWfId, nextNodeId: node.next || 'end', localVars: localVars });
             
             const targetWf = allWorkflows[node.targetWfId];
             if (!targetWf || !targetWf.data || !targetWf.data.startNode) {
                  // 错误处理：找不到子计划，直接跳过
-                 callStack.pop();
+                 let ret = callStack.pop();
+                 // 恢复局部变量
+                 for (let k in ret.localVars) runtimeState[k] = ret.localVars[k];
                  nextNode(node.next);
                  return;
             }
@@ -1723,6 +1746,16 @@
             // 静默跳转：不显示过场，直接载入子流程的开始节点
             currentWfId = node.targetWfId;
             workflowData = targetWf.data;
+            
+            // 智能融合子流程变量：如果子流程自带变量，且当前全局环境没有，则补齐
+            if (workflowData.variables) {
+                for (let key in workflowData.variables) {
+                    if (runtimeState[key] === undefined) {
+                        runtimeState[key] = workflowData.variables[key];
+                    }
+                }
+            }
+            
             currentNodeId = workflowData.startNode;
             renderNode();
         }
