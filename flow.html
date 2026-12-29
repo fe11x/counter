@@ -229,6 +229,14 @@
         let historyStack = []; // 记录手势返回的完整状态
         let isTimerPaused = false;
         let isLoopTimerPaused = false;
+        let runtimeState = {}; // 【新增】运行时状态
+
+        function parseVariables(str, state) {
+            if (typeof str !== 'string' && typeof str !== 'number') return str;
+            return String(str).replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, varName) => {
+                return state[varName] !== undefined ? state[varName] : match;
+            });
+        }
 
         // --- 3. DOM 元素 ---
         const viewHome = document.getElementById('view-home');
@@ -901,12 +909,33 @@
         // --- 8. 编辑器数据绑定优化 ---
         window.updateNodeData = function(id, field, value) {
             if (field === 'duration' || field === 'loopCount') {
-                workflowData.nodes[id][field] = value === '' ? 0 : (parseInt(value) || 0);
+                if (String(value).includes('{{')) {
+                    workflowData.nodes[id][field] = value;
+                } else {
+                    workflowData.nodes[id][field] = value === '' ? 0 : (parseInt(value) || 0);
+                }
             } else {
                 workflowData.nodes[id][field] = value;
             }
             triggerEditorSave();
         }
+
+        window.updateVariablesText = function(val) {
+            const lines = val.split('\n');
+            const newVars = {};
+            for(let line of lines) {
+                line = line.trim();
+                if(!line || line.startsWith('#')) continue;
+                const eqIdx = line.indexOf('=');
+                if(eqIdx > 0) {
+                    const k = line.substring(0, eqIdx).trim();
+                    const v = line.substring(eqIdx + 1).trim();
+                    newVars[k] = v;
+                }
+            }
+            workflowData.variables = newVars;
+            triggerEditorSave();
+        };
 
         window.updateOptionData = function(id, idx, value) {
             workflowData.nodes[id].options[idx].label = value;
@@ -941,8 +970,27 @@
 
         window.renderEditorUI = function() {
             const activeElementId = document.activeElement ? document.activeElement.id : null;
+            if (!workflowData.variables) workflowData.variables = {};
 
-            let html = `
+            let varsText = '';
+            for (let key in workflowData.variables) {
+                varsText += `${key}=${workflowData.variables[key]}\n`;
+            }
+            varsText = varsText.trim();
+
+            let varsHtml = `<div class="bg-indigo-50 border border-indigo-100 p-3 sm:p-4 mb-4 rounded-xl">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="text-xs sm:text-sm font-bold text-indigo-800 flex items-center">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                        专有数据区 (变量)
+                    </label>
+                </div>
+                <div class="space-y-2">
+                    <textarea id="input_variables_text" class="w-full border border-indigo-200 p-2 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-400 bg-white" rows="3" placeholder="每行一个变量，格式如：&#10;time=30&#10;count=5" oninput="updateVariablesText(this.value)">${escapeHtml(varsText)}</textarea>
+                    <div class="text-xs text-indigo-400/80 italic py-1">配置后可在节点中使用 {{变量名}} 插值</div>
+                </div></div>`;
+
+            let html = varsHtml + `
                 <div class="bg-gray-50 border border-gray-200 p-3 sm:p-4 mb-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0">
                     <label class="text-xs sm:text-sm font-bold text-gray-800 flex items-center">
                         <span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs mr-2">START</span>
@@ -1006,8 +1054,8 @@
                         <input id="input_${id}_name" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition" value="${escapeHtml(node.name)}" oninput="updateNodeData('${id}', 'name', this.value)" onchange="renderEditorUI()">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-600 mb-1">秒数 (0=无限制)</label>
-                        <input id="input_${id}_dur" type="number" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm text-center focus:ring-2 focus:ring-blue-500 focus:bg-white transition" value="${node.duration || 0}" oninput="updateNodeData('${id}', 'duration', this.value)">
+                        <label class="block text-xs font-bold text-gray-600 mb-1">秒数 (支持 {{变量}})</label>
+                        <input id="input_${id}_dur" type="text" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm text-center focus:ring-2 focus:ring-blue-500 focus:bg-white transition" value="${escapeHtml(String(node.duration || 0))}" oninput="updateNodeData('${id}', 'duration', this.value)">
                     </div>
                 </div>
 
@@ -1329,6 +1377,7 @@
 
         window.startFlow = function() {
             historyStack = [];
+            runtimeState = JSON.parse(JSON.stringify(workflowData.variables || {}));
             currentNodeId = workflowData.startNode;
             renderNode();
         };
@@ -1339,7 +1388,8 @@
                     wfId: currentWfId,
                     nodeId: currentNodeId,
                     callStack: JSON.parse(JSON.stringify(callStack)),
-                    loopCounters: JSON.parse(JSON.stringify(loopCounters))
+                    loopCounters: JSON.parse(JSON.stringify(loopCounters)),
+                    runtimeState: JSON.parse(JSON.stringify(runtimeState))
                 });
             }
             currentNodeId = nextId;
@@ -1354,6 +1404,7 @@
                 currentNodeId = state.nodeId;
                 callStack = state.callStack;
                 loopCounters = state.loopCounters;
+                runtimeState = state.runtimeState;
                 renderNode();
             }
         };
@@ -1478,8 +1529,9 @@
             }
         }
 
-                function renderActionRunner(node) {
-            let descText = node.description || '';
+        function renderActionRunner(node) {
+            let parsedName = parseVariables(node.name || '', runtimeState);
+            let descText = parseVariables(node.description || '', runtimeState);
             
             let descHtml = '';
             if (descText) {
@@ -1492,23 +1544,25 @@
                 `;
             }
 
+            let durationStr = parseVariables(String(node.duration || 0), runtimeState);
+            let parsedDuration = parseInt(durationStr) || 0;
             
-runnerContent.innerHTML = `
+            runnerContent.innerHTML = `
                 <div class="text-[10px] sm:text-xs font-bold text-blue-500 uppercase tracking-widest mb-1 sm:mb-2">Current Action</div>
-                <h2 class="text-2xl sm:text-3xl font-black mb-3 sm:mb-4 text-gray-800 leading-tight">${escapeHtml(node.name)}</h2>
+                <h2 class="text-2xl sm:text-3xl font-black mb-3 sm:mb-4 text-gray-800 leading-tight">${escapeHtml(parsedName)}</h2>
                 
                 ${descHtml}
                 
-                ${(node.duration === 0 && autoJumpEnabled) ? `
+                ${(parsedDuration === 0 && autoJumpEnabled) ? `
                 <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition">
                     ✔ 完成，下一步
                 </button>
                 ` : ''}
             `;
 
-            if (node.duration > 0 && autoJumpEnabled) {
-                timeRemaining = node.duration;
-                const totalTime = node.duration;
+            if (parsedDuration > 0 && autoJumpEnabled) {
+                timeRemaining = parsedDuration;
+                const totalTime = parsedDuration;
 
                 const headerTimerBtn = document.getElementById('header-timer-btn');
                 const headerTimerText = document.getElementById('header-timer-text');
