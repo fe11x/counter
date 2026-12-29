@@ -337,7 +337,7 @@
         textarea.value = text.substring(0, start) + prefix + selectedText + suffix + text.substring(end);
         
         // Update data
-        const nodeId = textareaId.split('_')[1];
+        const nodeId = textareaId.substring(6, textareaId.length - 5);
         updateNodeData(nodeId, 'description', textarea.value);
         
         // Restore selection
