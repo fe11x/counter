@@ -389,6 +389,25 @@
         renderEditorUI();
     };
 
+    window.isEditingVariables = false;
+    window.variablesEditCache = '';
+    window.toggleVariablesEdit = function(cancel = false) {
+        if (window.isEditingVariables) {
+            if (cancel && window.variablesEditCache !== undefined) {
+                updateVariablesText(window.variablesEditCache);
+            }
+            window.isEditingVariables = false;
+        } else {
+            window.isEditingVariables = true;
+            let varsText = '';
+            for (let key in (workflowData.variables || {})) {
+                varsText += `${key}=${workflowData.variables[key]}\n`;
+            }
+            window.variablesEditCache = varsText.trim();
+        }
+        renderEditorUI();
+    };
+
 
         // --- 4. 核心数据存储逻辑 ---
         function loadData() {
@@ -957,7 +976,8 @@
                     errDiv.className = 'hidden';
                 } else {
                     try {
-                        new Function('state', value);
+                        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+                        new AsyncFunction('state', 'ask', value);
                         let msg = '✨ 语法通过';
                         let errClass = 'text-green-500';
                         
@@ -1059,10 +1079,24 @@
                         <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
                         专有数据区 (变量)
                     </label>
+                    ${!window.isEditingVariables ? `
+                    <button type="button" onclick="toggleVariablesEdit()" class="text-xs text-indigo-500 hover:text-indigo-700 font-bold flex items-center bg-indigo-100/50 hover:bg-indigo-200 px-2 py-1 rounded transition" title="编辑变量">
+                        <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg> 编辑
+                    </button>
+                    ` : `
+                    <div class="flex gap-2">
+                        <button type="button" onclick="toggleVariablesEdit(true)" class="text-xs text-gray-500 hover:text-gray-700 font-bold px-2 py-1 bg-white hover:bg-gray-100 rounded transition" title="放弃修改">取消</button>
+                        <button type="button" onclick="toggleVariablesEdit(false)" class="text-xs text-indigo-600 hover:text-indigo-800 font-bold px-2 py-1 bg-indigo-200 hover:bg-indigo-300 rounded transition" title="保存并收起">完成</button>
+                    </div>
+                    `}
                 </div>
                 <div class="space-y-2">
-                    <textarea id="input_variables_text" class="w-full border border-indigo-200 p-2 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-400 bg-white" rows="3" placeholder="每行一个变量，格式如：&#10;time=30&#10;count=5" oninput="updateVariablesText(this.value)">${escapeHtml(varsText)}</textarea>
+                    ${!window.isEditingVariables ? `
+                    <div class="w-full border border-indigo-100 bg-white/60 p-2 sm:p-2.5 rounded-lg text-sm text-indigo-900 font-mono overflow-x-auto whitespace-pre-wrap" style="min-height: 2.5rem;">${varsText ? escapeHtml(varsText) : '<span class="text-indigo-400/80 italic">暂无变量，点击右上角编辑按钮添加...</span>'}</div>
+                    ` : `
+                    <textarea id="input_variables_text" class="w-full border border-indigo-200 p-2 rounded-lg text-sm font-mono focus:ring-2 focus:ring-indigo-400 bg-white animate-[fadeIn_0.2s_ease-out]" rows="3" placeholder="每行一个变量，格式如：&#10;time=30&#10;count=5" oninput="updateVariablesText(this.value)">${escapeHtml(varsText)}</textarea>
                     <div class="text-xs text-indigo-400/80 italic py-1">配置后可在节点中使用 {{变量名}} 插值</div>
+                    `}
                 </div></div>`;
 
             let html = varsHtml + `
@@ -1244,7 +1278,8 @@
             let errText = '';
             if (node.code && node.code.trim()) {
                 try {
-                    new Function('state', node.code);
+                    const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+                    new AsyncFunction('state', 'ask', node.code);
                     let msg = '✨ 语法通过';
                     errClass = 'text-xs mt-1 font-bold break-all text-green-500';
                     const returnRegex = /return\s+['"]([^'"]+)['"]/g;
@@ -1293,7 +1328,7 @@
                 
                 <div class="mb-2">
                     <div class="flex justify-between items-center mb-1">
-                        <label class="block text-xs font-bold text-gray-600">JavaScript Code (自带参数: state)</label>
+                        <label class="block text-xs font-bold text-gray-600">JavaScript Code (参数: state, ask)</label>
                         ${!(window.editingLogicSet && window.editingLogicSet.has(id)) ? `
                         <button type="button" onclick="toggleLogicEdit('${id}')" class="text-xs text-teal-500 hover:text-teal-700 font-bold flex items-center bg-teal-50 px-2 py-1 rounded transition" title="编辑代码">
                             <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg> 编辑
@@ -1310,7 +1345,7 @@
                     <div class="w-full border border-gray-200 bg-slate-800 p-2 sm:p-2.5 rounded-lg text-sm text-green-400 font-mono overflow-x-auto whitespace-pre-wrap" style="min-height: 2.5rem;">${node.code ? escapeHtml(node.code) : '<span class="text-gray-500 italic">暂无代码，点击右上角编辑按钮添加...</span>'}</div>
                     <div class="${errClass}">${escapeHtml(errText)}</div>
                     ` : `
-                    <textarea id="input_${id}_code" class="w-full border border-teal-200 bg-slate-800 text-green-400 p-2 sm:p-2.5 rounded-lg text-sm font-mono focus:ring-2 focus:ring-teal-500 transition shadow-inner animate-[fadeIn_0.2s_ease-out]" rows="4" placeholder="state.count = (parseInt(state.count) || 0) + 1;&#10;return 'act_xyz'; // 必须返回节点ID跳转" oninput="updateLogicCode('${id}', this.value)">${escapeHtml(node.code || '')}</textarea>
+                    <textarea id="input_${id}_code" class="w-full border border-teal-200 bg-slate-800 text-green-400 p-2 sm:p-2.5 rounded-lg text-sm font-mono focus:ring-2 focus:ring-teal-500 transition shadow-inner animate-[fadeIn_0.2s_ease-out]" rows="4" placeholder="let ans = await ask('累吗?', ['累', '不累']);&#10;return 'act_xyz'; // 必须返回节点ID跳转" oninput="updateLogicCode('${id}', this.value)">${escapeHtml(node.code || '')}</textarea>
                     <div id="error_${id}_code" class="${errClass}">${escapeHtml(errText)}</div>
                     `}
                 </div>
@@ -1414,7 +1449,7 @@
 
         window.addLogicNode = function() {
             const id = 'log_' + Math.random().toString(36).substr(2, 4);
-            workflowData.nodes[id] = { type: 'logic', name: '数据计算', code: 'state.time = 60;\nreturn \'end\'; // 必须返回节点ID' };
+            workflowData.nodes[id] = { type: 'logic', name: '数据计算', code: 'state.time = 60;\n// let ans = await ask("累吗?", ["累", "不累"]);\nreturn \'end\'; // 必须返回节点ID' };
             if(!workflowData.startNode) workflowData.startNode = id;
             renderEditorUI();
             triggerEditorSave();
@@ -1630,11 +1665,40 @@
             else if (node.type === 'sub_flow') renderSubflowRunner(node);
         }
 
-        function renderLogicRunner(node) {
-            let nextNodeId = 'end'; // 去除了默认 next，如果没有有效的 return 就会走向 end
+        async function renderLogicRunner(node) {
+            let nextNodeId = 'end';
             try {
-                const fn = new Function('state', node.code);
-                let dynamicNext = fn(runtimeState);
+                const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+                const fn = new AsyncFunction('state', 'ask', node.code);
+                
+                const ask = (question, options) => {
+                    return new Promise(resolve => {
+                        let buttonsHtml = (options || []).map(opt => `
+                            <button onclick="window.__resolveAsk('${escapeHtml(String(opt)).replace(/'/g, "\\'")}')" class="w-full py-3 sm:py-4 px-4 sm:px-6 mb-2 sm:mb-3 bg-white border-2 border-teal-200 text-teal-700 hover:border-teal-500 hover:bg-teal-50 text-base sm:text-lg font-bold rounded-xl transition text-left flex justify-between items-center group shadow-sm">
+                                <span>${escapeHtml(String(opt))}</span>
+                                <svg class="w-5 h-5 sm:w-6 sm:h-6 text-teal-300 transform group-hover:translate-x-1 group-hover:text-teal-600 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                            </button>
+                        `).join('');
+
+                        runnerContent.innerHTML = `
+                            <div class="mb-5 sm:mb-6 text-teal-500 flex justify-center">
+                                <div class="bg-teal-50 p-4 sm:p-5 rounded-full">
+                                    <svg class="w-10 h-10 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                </div>
+                            </div>
+                            <h2 class="text-xl sm:text-2xl font-black mb-6 sm:mb-8 text-gray-800 leading-snug">${escapeHtml(question)}</h2>
+                            <div class="space-y-1">
+                                ${buttonsHtml}
+                            </div>
+                        `;
+                        window.__resolveAsk = (val) => {
+                            runnerContent.innerHTML = '<div class="text-center text-gray-400 mt-10 text-sm font-bold animate-pulse">处理中...</div>';
+                            resolve(val);
+                        };
+                    });
+                };
+
+                let dynamicNext = await fn(runtimeState, ask);
                 if (typeof dynamicNext === 'string' && (dynamicNext === 'end' || workflowData.nodes[dynamicNext])) {
                     nextNodeId = dynamicNext;
                 }
