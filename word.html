@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="吾记翻译">
     <title>极简翻译</title>
+    <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
     <style>
         :root {
             --primary: #007AFF; 
@@ -545,13 +546,13 @@
                 <div class="usage-row">
                     <div class="usage-header">
                         <span>离线生词/翻译本</span>
-                        <span id="usage-text">0 / 2000 词</span>
+                        <span id="usage-text">0 / 100000 词</span>
                     </div>
                     <div class="usage-bar-bg">
                         <div class="usage-bar-fill" id="usage-bar" style="width: 0%;"></div>
                     </div>
                     <div class="usage-desc">
-                        生词和离线释义最高保留 2000 个。<br>个人备注和高亮词将永久保存，不受此限制。
+                        生词和离线释义最高保留 100000 个。<br>个人备注和高亮词将永久保存，不受此限制。
                     </div>
                 </div>
             </div>
@@ -641,7 +642,7 @@
     const CACHE_KEY = 'word_data_cache';     
     const NOTES_KEY = 'word_personal_notes'; 
     const HIGHLIGHTS_KEY = 'word_highlights'; 
-    const MAX_HISTORY = 2000;                
+    const MAX_HISTORY = 100000;                
 
     let historyWords = [];
     let wordCache = {};
@@ -668,8 +669,8 @@
 
     let activeSwipeId = null;
 
-    function init() {
-        loadHistory();
+    async function init() {
+        await loadHistory();
         loadSettings();
         updateDisplayWords();
         renderHistory();
@@ -680,11 +681,46 @@
     }
 
     // ==== 数据管理 ====
-    function loadHistory() {
-        try { historyWords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { historyWords = []; }
-        try { wordCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { wordCache = {}; }
-        try { personalNotes = JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { personalNotes = {}; }
-        try { wordHighlights = JSON.parse(localStorage.getItem(HIGHLIGHTS_KEY)) || {}; } catch (e) { wordHighlights = {}; }
+    async function loadHistory() {
+        const oldHistory = localStorage.getItem(STORAGE_KEY);
+        const oldCache = localStorage.getItem(CACHE_KEY);
+        const oldNotes = localStorage.getItem(NOTES_KEY);
+        const oldHighlights = localStorage.getItem(HIGHLIGHTS_KEY);
+
+        if (oldHistory || oldCache || oldNotes || oldHighlights) {
+            if (oldHistory) {
+                try { historyWords = JSON.parse(oldHistory); } catch(e) { historyWords = []; }
+                await localforage.setItem(STORAGE_KEY, historyWords);
+                localStorage.removeItem(STORAGE_KEY);
+            }
+            if (oldCache) {
+                try { wordCache = JSON.parse(oldCache); } catch(e) { wordCache = {}; }
+                await localforage.setItem(CACHE_KEY, wordCache);
+                localStorage.removeItem(CACHE_KEY);
+            }
+            if (oldNotes) {
+                try { personalNotes = JSON.parse(oldNotes); } catch(e) { personalNotes = {}; }
+                await localforage.setItem(NOTES_KEY, personalNotes);
+                localStorage.removeItem(NOTES_KEY);
+            }
+            if (oldHighlights) {
+                try { wordHighlights = JSON.parse(oldHighlights); } catch(e) { wordHighlights = {}; }
+                await localforage.setItem(HIGHLIGHTS_KEY, wordHighlights);
+                localStorage.removeItem(HIGHLIGHTS_KEY);
+            }
+        } else {
+            const storedHistory = await localforage.getItem(STORAGE_KEY);
+            if (storedHistory) historyWords = storedHistory;
+            
+            const storedCache = await localforage.getItem(CACHE_KEY);
+            if (storedCache) wordCache = storedCache;
+            
+            const storedNotes = await localforage.getItem(NOTES_KEY);
+            if (storedNotes) personalNotes = storedNotes;
+            
+            const storedHighlights = await localforage.getItem(HIGHLIGHTS_KEY);
+            if (storedHighlights) wordHighlights = storedHighlights;
+        }
     }
 
     function loadSettings() {
@@ -693,11 +729,11 @@
         highlightColor = localStorage.getItem('word_settings_hl_color') || '#FFF59D';
     }
 
-    function saveHistory() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(historyWords));
-        localStorage.setItem(CACHE_KEY, JSON.stringify(wordCache));
-        localStorage.setItem(NOTES_KEY, JSON.stringify(personalNotes));
-        localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(wordHighlights));
+    async function saveHistory() {
+        await localforage.setItem(STORAGE_KEY, historyWords);
+        await localforage.setItem(CACHE_KEY, wordCache);
+        await localforage.setItem(NOTES_KEY, personalNotes);
+        await localforage.setItem(HIGHLIGHTS_KEY, wordHighlights);
     }
 
     function saveSettings() {
@@ -706,7 +742,7 @@
         localStorage.setItem('word_settings_hl_color', highlightColor);
     }
 
-    function addWordToCache(word, data) {
+    async function addWordToCache(word, data) {
         word = word.toLowerCase();
         
         historyWords = historyWords.filter(w => w !== word);
@@ -719,7 +755,7 @@
             delete wordCache[oldestWord];
         }
         
-        saveHistory();
+                await saveHistory();
         updateDisplayWords();
         currentHistoryPage = 0;
     }
@@ -789,10 +825,10 @@
         bindSwipeEvents();
     }
 
-    window.deleteHistoryWord = function(word) {
+    window.deleteHistoryWord = async function(word) {
         historyWords = historyWords.filter(w => w !== word);
         delete wordCache[word];
-        saveHistory();
+        await saveHistory();
         
         displayWords = displayWords.filter(w => w !== word);
         const totalPages = Math.ceil(displayWords.length / pageSize);
@@ -940,7 +976,7 @@
         historySection.style.display = 'none';
 
         if (wordCache[targetWord]) {
-            addWordToCache(targetWord, wordCache[targetWord]);
+            await addWordToCache(targetWord, wordCache[targetWord]);
             renderHistory(); 
             historySection.style.display = 'none';
             renderResult(wordCache[targetWord], false);
@@ -982,7 +1018,7 @@
                     translation: translatedText
                 };
                 
-                addWordToCache(targetWord, resultData);
+                await addWordToCache(targetWord, resultData);
                 renderHistory();
                 historySection.style.display = 'none';
                 renderResult(resultData, false);
@@ -1034,7 +1070,7 @@
         return html;
     }
 
-    window.toggleHighlight = function(element, targetWord, wordIndex, event) {
+    window.toggleHighlight = async function(element, targetWord, wordIndex, event) {
         event.stopPropagation(); // 阻止冒泡
         
         // 确保获取最新记录
@@ -1055,7 +1091,7 @@
             wordHighlights[targetWord] = Array.from(hlSet);
         }
         
-        saveHistory();
+        await saveHistory();
     };
 
     // ==== 结果渲染 ====
@@ -1145,7 +1181,7 @@
         }
     };
 
-    window.saveNote = function(word) {
+    window.saveNote = async function(word) {
         const targetWord = word.toLowerCase();
         const inputEl = document.getElementById(`note-input-${word}`);
         const val = inputEl.value.trim();
@@ -1156,7 +1192,7 @@
             delete personalNotes[targetWord];
         }
         
-        saveHistory();
+        await saveHistory();
         
         if (wordCache[targetWord]) {
             renderResult(wordCache[targetWord], false);
@@ -1211,7 +1247,7 @@
             }, null, 2);
         };
 
-        const applyRemoteData = (dataStr) => {
+        const applyRemoteData = async (dataStr) => {
             try {
                 const data = JSON.parse(dataStr);
                 if (data.historyWords) {
@@ -1219,7 +1255,7 @@
                     wordCache = data.wordCache || {};
                     personalNotes = data.personalNotes || {};
                     wordHighlights = data.wordHighlights || {};
-                    saveHistory();
+        await saveHistory();
                     updateDisplayWords();
                     currentHistoryPage = 0;
                     renderHistory();
@@ -1328,7 +1364,7 @@
                 
                 const contentStr = file.truncated ? await (await fetch(file.raw_url)).text() : file.content;
                 
-                if (applyRemoteData(contentStr)) {
+                if (await applyRemoteData(contentStr)) {
                     setStatus(`拉取成功 (${new Date().toLocaleTimeString()})`, 'var(--primary)');
                 } else {
                     throw new Error('解析数据失败');
@@ -1526,7 +1562,7 @@
             const file = e.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (event) => {
+            reader.onload = async (event) => {
                 try {
                     const data = JSON.parse(event.target.result);
                     if (data.historyWords) {
@@ -1536,7 +1572,7 @@
                             personalNotes = data.personalNotes || {};
                             wordHighlights = data.wordHighlights || {};
                             
-                            saveHistory();
+        await saveHistory();
                             updateDisplayWords();
                             currentHistoryPage = 0;
                             renderHistory();
