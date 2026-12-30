@@ -115,7 +115,7 @@
                         </label>
                     </div>
                 </div>
-                <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
+                <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200 mb-4">
                     <div>
                         <div class="font-bold text-gray-700 text-sm sm:text-base">自动跳转间隔时间</div>
                         <div class="text-xs text-gray-500 mt-1">动作倒计时结束后，休息等待几秒再进入下一个动作</div>
@@ -123,6 +123,18 @@
                     <div class="flex items-center">
                         <input type="number" id="setting_auto_interval" class="w-16 border border-gray-300 rounded text-center py-1.5 px-2 focus:ring-blue-500 font-bold" min="0" max="60" oninput="updateAutoInterval(this.value)">
                         <span class="ml-2 text-sm text-gray-600 font-bold">秒</span>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <div>
+                        <div class="font-bold text-gray-700 text-sm sm:text-base">倒计时提示音</div>
+                        <div class="text-xs text-gray-500 mt-1">倒计时最后 3 秒及结束时发出提示音</div>
+                    </div>
+                    <div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="setting_play_sound" class="sr-only peer" onchange="updatePlaySound(this.checked)">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
                     </div>
                 </div>
             </div>
@@ -230,6 +242,37 @@
         let isTimerPaused = false;
         let isLoopTimerPaused = false;
         let runtimeState = {}; // 【新增】运行时状态
+        let playSoundEnabled = true;
+
+        // 【新增】倒计时提示音生成器 (Web Audio API)
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+        function playBeep(frequency, duration, type = 'sine') {
+            if (!playSoundEnabled || !audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+                
+                // 缓入缓出防止爆音
+                gain.gain.setValueAtTime(0, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.05);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
 
         function parseVariables(str, state) {
             if (typeof str !== 'string' && typeof str !== 'number') return str;
@@ -472,6 +515,11 @@
             autoJumpEnabled = savedAutoJump !== 'false'; // default to true
             const chkJump = document.getElementById('setting_auto_jump');
             if (chkJump) chkJump.checked = autoJumpEnabled;
+
+            const savedPlaySound = localStorage.getItem('setting_playSound');
+            playSoundEnabled = savedPlaySound !== 'false'; // default to true
+            const chkSound = document.getElementById('setting_play_sound');
+            if (chkSound) chkSound.checked = playSoundEnabled;
         }
 
         window.toggleTimerPause = function(isLoop = false) {
@@ -526,6 +574,12 @@
         window.updateAutoJump = function(checked) {
             autoJumpEnabled = checked;
             localStorage.setItem('setting_autoJump', autoJumpEnabled);
+        }
+
+        window.updatePlaySound = function(checked) {
+            playSoundEnabled = checked;
+            localStorage.setItem('setting_playSound', playSoundEnabled);
+            if (checked) initAudio(); // 用户主动开启时初始化
         }
 
         function saveAll() {
@@ -1632,6 +1686,7 @@
         }
 
         window.startFlow = function() {
+            initAudio(); // 趁用户点击按钮，解除浏览器音频限制
             historyStack = [];
             runtimeState = JSON.parse(JSON.stringify(workflowData.variables || {}));
             currentNodeId = workflowData.startNode;
@@ -1898,6 +1953,12 @@
                     const pct = (timeRemaining / totalTime) * 100;
                     headerTimerBar.style.width = pct + '%';
 
+                    if (timeRemaining > 0 && timeRemaining <= 3) {
+                        playBeep(440, 0.1, 'sine'); // 滴
+                    } else if (timeRemaining <= 0) {
+                        playBeep(880, 0.4, 'sine'); // 滴~ (高音且长)
+                    }
+
                     if (timeRemaining <= 0) {
                         stopTimer();
                         if (!autoJumpEnabled) {
@@ -1929,6 +1990,12 @@
                                 
                                 const restPct = (rest / autoNextInterval) * 100;
                                 headerTimerBar.style.width = restPct + '%';
+
+                                if (rest > 0 && rest <= 3) {
+                                    playBeep(440, 0.1, 'sine');
+                                } else if (rest <= 0) {
+                                    playBeep(880, 0.4, 'sine');
+                                }
 
                                 if (rest <= 0) {
                                     stopTimer();
