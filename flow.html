@@ -1364,15 +1364,19 @@
                     循环节点 <span class="ml-2 text-gray-300 font-mono text-[10px] lowercase">${id}</span>
                 </div>
                 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-2">
                     <div>
                         <label class="block text-xs font-bold text-gray-600 mb-1">节点名称</label>
                         <input id="input_${id}_name" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:bg-white transition" value="${escapeHtml(node.name)}" oninput="updateNodeData('${id}', 'name', this.value)" onchange="renderEditorUI()">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-600 mb-1">循环次数</label>
-                        <input id="input_${id}_loop" type="number" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm text-center focus:ring-2 focus:ring-amber-500 focus:bg-white transition" value="${node.loopCount || 3}" oninput="updateNodeData('${id}', 'loopCount', this.value)">
+                        <label class="block text-xs font-bold text-gray-600 mb-1">循环次数 (支持 {{变量}})</label>
+                        <input id="input_${id}_loop" type="text" class="w-full border border-gray-200 bg-gray-50 p-2 sm:p-2.5 rounded-lg text-sm text-center focus:ring-2 focus:ring-amber-500 focus:bg-white transition" value="${escapeHtml(String(node.loopCount || 3))}" oninput="updateNodeData('${id}', 'loopCount', this.value)">
                     </div>
+                </div>
+                
+                <div class="text-xs text-amber-600/80 bg-amber-50 rounded p-2 mb-4 border border-amber-100">
+                    💡 循环内可在其它节点的标题/描述中使用 <code class="bg-amber-100 px-1 rounded font-bold">{{_loop_${id}_count}}</code> 获取当前第几轮，用 <code class="bg-amber-100 px-1 rounded font-bold">{{_loop_${id}_total}}</code> 获取总轮次。
                 </div>
 
                 <div class="bg-amber-50/50 p-2 sm:p-3 rounded-lg mb-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 border border-amber-100">
