@@ -1761,54 +1761,28 @@
         }
 
         function renderLoopRunner(node) {
+            let loopCountStr = parseVariables(String(node.loopCount || 3), runtimeState);
+            let loopCount = parseInt(loopCountStr) || 0;
+
             if (loopCounters[currentNodeId] === undefined) {
                 loopCounters[currentNodeId] = 0;
             }
             
-            if (loopCounters[currentNodeId] < node.loopCount) {
+            if (loopCounters[currentNodeId] < loopCount) {
                 loopCounters[currentNodeId]++;
                 let currentLoop = loopCounters[currentNodeId];
                 
-                runnerContent.innerHTML = `
-                    <div class="mb-5 sm:mb-6 text-amber-500 flex justify-center">
-                        <div class="bg-amber-50 p-4 sm:p-5 rounded-full">
-                            <svg class="w-10 h-10 sm:w-12 sm:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                        </div>
-                    </div>
-                    <div class="text-[10px] sm:text-xs font-bold text-amber-500 uppercase tracking-widest mb-1 sm:mb-2">Loop Sequence</div>
-                    <h2 class="text-2xl sm:text-3xl font-black mb-2 text-gray-800">${escapeHtml(node.name)}</h2>
-                    <div class="text-amber-600 font-black text-2xl sm:text-4xl my-8">第 ${currentLoop} <span class="text-lg sm:text-xl text-amber-400">/ ${node.loopCount} 组</span></div>
-                    <button onclick="nextNode('${node.loopTarget}')" class="w-full py-4 sm:py-5 bg-amber-500 hover:bg-amber-600 text-white text-base sm:text-lg font-bold rounded-xl shadow-lg shadow-amber-200 transition">
-                        开始执行
-                    </button>
-                `;
+                // 将循环状态注入局部变量，供内部动作节点渲染
+                runtimeState[`_loop_${currentNodeId}_count`] = currentLoop;
+                runtimeState[`_loop_${currentNodeId}_total`] = loopCount;
 
-                timeRemaining = autoNextInterval > 0 ? autoNextInterval : 2;
-                runnerContent.innerHTML += `<div id="loop-text-container" class="mt-6 text-sm font-bold text-gray-400 cursor-pointer select-none transition-colors" onclick="toggleTimerPause(true)">将在 <span id="loop-countdown" class="text-amber-500">${timeRemaining}</span> 秒后自动开始... <span id="loop-status-text">(点击可暂停)</span></div>`;
-                if (autoJumpEnabled) {
-                    timerInterval = setInterval(() => {
-                        if (isLoopTimerPaused) return;
-                        timeRemaining--;
-                        const display = document.getElementById('loop-countdown');
-                        if(display) display.innerText = timeRemaining;
-                        if(timeRemaining <= 0) {
-                            stopTimer();
-                            nextNode(node.loopTarget);
-                        }
-                    }, 1000);
-                } else {
-                    const statusText = document.getElementById('loop-status-text');
-                    const textContainer = document.getElementById('loop-text-container');
-                    if (textContainer) {
-                        textContainer.innerHTML = '<span class="text-green-500">点击下方按钮或左滑开始执行...</span>';
-                        textContainer.onclick = null;
-                        textContainer.classList.remove('cursor-pointer');
-                    }
-                }
+                nextNode(node.loopTarget);
             } else {
-                // 循环结束，重置计数器以便下次可能再次进入该循环节点
+                // 循环结束，清理局部变量并重置计数器
+                delete runtimeState[`_loop_${currentNodeId}_count`];
+                delete runtimeState[`_loop_${currentNodeId}_total`];
                 loopCounters[currentNodeId] = 0;
-                // 直接静默跳转到结束后的下一个节点
+                
                 nextNode(node.next);
             }
         }
