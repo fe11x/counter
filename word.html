@@ -523,6 +523,7 @@
                     <span style="font-size:15px; color:var(--text-main);">排序方式</span>
                     <div class="toggle-wrap">
                         <button class="toggle-btn" id="sort-time" onclick="setSortOrder('time')">时间逆序</button>
+                        <button class="toggle-btn" id="sort-review" onclick="setSortOrder('review')">复习优先</button>
                         <button class="toggle-btn" id="sort-random" onclick="setSortOrder('random')">随机显示</button>
                     </div>
                 </div>
@@ -580,7 +581,7 @@
             
             <div class="version-info">
                 <img id="version-icon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Icon">
-                <div>吾记翻译 v2.1.0</div>
+                <div>吾记翻译 v3.0.0 (IndexDB)</div>
                 <div style="margin-top:4px; font-size:11px; color:#A0A0A5;">Interactive & Cloud Synced</div>
             </div>
         </div>
@@ -729,12 +730,45 @@
         highlightColor = localStorage.getItem('word_settings_hl_color') || '#FFF59D';
     }
 
-    async function saveHistory() {
-        await localforage.setItem(STORAGE_KEY, historyWords);
-        await localforage.setItem(CACHE_KEY, wordCache);
-        await localforage.setItem(NOTES_KEY, personalNotes);
-        await localforage.setItem(HIGHLIGHTS_KEY, wordHighlights);
+    let saveTimer = null;
+    let pendingSave = false;
+
+    async function _doSave() {
+        pendingSave = false;
+        try {
+            await localforage.setItem(STORAGE_KEY, historyWords);
+            await localforage.setItem(CACHE_KEY, wordCache);
+            await localforage.setItem(NOTES_KEY, personalNotes);
+            await localforage.setItem(HIGHLIGHTS_KEY, wordHighlights);
+        } catch (e) {
+            console.error('Save failed', e);
+        }
     }
+
+    async function saveHistory(immediate = false) {
+        if (immediate) {
+            if (saveTimer) {
+                clearTimeout(saveTimer);
+                saveTimer = null;
+            }
+            await _doSave();
+            return;
+        }
+        
+        pendingSave = true;
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+            _doSave();
+        }, 3000); // 3秒防抖
+    }
+
+    // 页面隐藏或切到后台时，强制把还没保存的数据同步到磁盘
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && pendingSave) {
+            if (saveTimer) clearTimeout(saveTimer);
+            _doSave();
+        }
+    });
 
     function saveSettings() {
         localStorage.setItem('word_settings_sort', sortOrder);
@@ -755,7 +789,7 @@
             delete wordCache[oldestWord];
         }
         
-                await saveHistory();
+        await saveHistory(true);
         updateDisplayWords();
         currentHistoryPage = 0;
     }
@@ -773,6 +807,14 @@
     function updateDisplayWords() {
         if (sortOrder === 'random') {
             displayWords = shuffle([...historyWords]);
+        } else if (sortOrder === 'review') {
+            displayWords = [...historyWords].sort((a, b) => {
+                const timeA = (wordCache[a] && wordCache[a].lastReviewed) || 0;
+                const timeB = (wordCache[b] && wordCache[b].lastReviewed) || 0;
+                if (timeA !== timeB) return timeA - timeB;
+                // 如果都没复习过（时间都是0），则按添加时间逆序（historyWords里的原顺序）
+                return historyWords.indexOf(a) - historyWords.indexOf(b);
+            });
         } else {
             displayWords = [...historyWords];
         }
@@ -828,7 +870,7 @@
     window.deleteHistoryWord = async function(word) {
         historyWords = historyWords.filter(w => w !== word);
         delete wordCache[word];
-        await saveHistory();
+        await saveHistory(true);
         
         displayWords = displayWords.filter(w => w !== word);
         const totalPages = Math.ceil(displayWords.length / pageSize);
@@ -859,6 +901,7 @@
 
     function updateSettingsUI() {
         document.getElementById('sort-time').classList.toggle('active', sortOrder === 'time');
+        document.getElementById('sort-review').classList.toggle('active', sortOrder === 'review');
         document.getElementById('sort-random').classList.toggle('active', sortOrder === 'random');
         document.getElementById('size-5').classList.toggle('active', pageSize === 5);
         document.getElementById('size-10').classList.toggle('active', pageSize === 10);
@@ -1098,6 +1141,13 @@
     function renderResult(data, isFromCache, direction = 'fade') {
         const word = data.word;
         currentViewedWord = word.toLowerCase();
+
+        // 记录复习时间
+        if (wordCache[currentViewedWord]) {
+            wordCache[currentViewedWord].lastReviewed = Date.now();
+            saveHistory(); // 走防抖保存
+        }
+
         let noteHtml = getNoteHtml(word);
 
         let animClass = 'fade-in';
@@ -1255,7 +1305,7 @@
                     wordCache = data.wordCache || {};
                     personalNotes = data.personalNotes || {};
                     wordHighlights = data.wordHighlights || {};
-        await saveHistory();
+                    await saveHistory(true);
                     updateDisplayWords();
                     currentHistoryPage = 0;
                     renderHistory();
@@ -1571,8 +1621,7 @@
                             wordCache = data.wordCache || {};
                             personalNotes = data.personalNotes || {};
                             wordHighlights = data.wordHighlights || {};
-                            
-        await saveHistory();
+                    await saveHistory(true);
                             updateDisplayWords();
                             currentHistoryPage = 0;
                             renderHistory();
