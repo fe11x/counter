@@ -1546,7 +1546,19 @@
                 const mdStr = '\n' + imgUrl;
                 
                 const descInput = document.getElementById(`input_${nodeId}_desc`);
-                descInput.value = (descInput.value + mdStr).trim();
+                
+                if (descInput.selectionStart || descInput.selectionStart === '0') {
+                    const startPos = descInput.selectionStart;
+                    const endPos = descInput.selectionEnd;
+                    descInput.value = descInput.value.substring(0, startPos)
+                        + mdStr
+                        + descInput.value.substring(endPos, descInput.value.length);
+                    descInput.selectionStart = startPos + mdStr.length;
+                    descInput.selectionEnd = startPos + mdStr.length;
+                } else {
+                    descInput.value = (descInput.value + mdStr).trim();
+                }
+                
                 workflowData.nodes[nodeId].description = descInput.value;
                 triggerEditorSave();
                 
