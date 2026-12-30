@@ -1725,6 +1725,7 @@
         window.startFlow = function() {
             initAudio(); // 趁用户点击按钮，解除浏览器音频限制
             historyStack = [];
+            pendingRestTime = 0; // 启动时清空休息时间
             runtimeState = JSON.parse(JSON.stringify(workflowData.variables || {}));
             currentNodeId = workflowData.startNode;
             renderNode();
@@ -1737,7 +1738,8 @@
                     nodeId: currentNodeId,
                     callStack: JSON.parse(JSON.stringify(callStack)),
                     loopCounters: JSON.parse(JSON.stringify(loopCounters)),
-                    runtimeState: JSON.parse(JSON.stringify(runtimeState))
+                    runtimeState: JSON.parse(JSON.stringify(runtimeState)),
+                    pendingRestTime: pendingRestTime
                 });
             }
             currentNodeId = nextId;
@@ -1753,6 +1755,7 @@
                 callStack = state.callStack;
                 loopCounters = state.loopCounters;
                 runtimeState = state.runtimeState;
+                pendingRestTime = state.pendingRestTime || 0;
                 renderNode();
             }
         };
@@ -1959,92 +1962,112 @@
                 
                 ${descHtml}
                 
-                ${(parsedDuration === 0 && autoJumpEnabled) ? `
-                <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition">
-                    ✔ 完成，下一步
-                </button>
-                ` : ''}
+                <div id="action-runner-btn-container"></div>
             `;
 
-            if (parsedDuration > 0 && autoJumpEnabled) {
-                timeRemaining = parsedDuration;
-                const totalTime = parsedDuration;
+            const btnContainer = document.getElementById('action-runner-btn-container');
 
+            if (parsedDuration === 0 && autoJumpEnabled) {
+                btnContainer.innerHTML = `
+                <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition">
+                    ✔ 完成，下一步
+                </button>`;
+            }
+
+            if (parsedDuration > 0 && autoJumpEnabled) {
                 const headerTimerBtn = document.getElementById('header-timer-btn');
                 const headerTimerText = document.getElementById('header-timer-text');
                 const headerTimerBar = document.getElementById('header-timer-bar');
-
                 headerTimerBtn.classList.remove('hidden');
-                
-                headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-blue-50 text-blue-600 text-xs sm:text-sm font-bold transition border border-blue-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
-                headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-blue-200 transition-all duration-1000 ease-linear z-0";
-                headerTimerBar.style.width = '100%';
-                headerTimerText.innerText = timeRemaining + 's';
-                headerTimerText.setAttribute('data-is-resting', 'false');
 
-                timerInterval = setInterval(() => {
-                    if (isTimerPaused) return;
-                    timeRemaining--;
-                    headerTimerText.innerText = timeRemaining + 's';
-                    
-                    const pct = (timeRemaining / totalTime) * 100;
-                    headerTimerBar.style.width = pct + '%';
+                if (pendingRestTime > 0) {
+                    let rest = pendingRestTime;
+                    pendingRestTime = 0; // 消耗掉
 
-                    if (timeRemaining > 0 && timeRemaining <= 3) {
-                        playBeep(440, 0.1, 'sine'); // 滴
-                    } else if (timeRemaining <= 0) {
-                        playBeep(880, 0.4, 'sine'); // 滴~ (高音且长)
-                    }
+                    headerTimerText.innerText = '准备 ' + rest + 's';
+                    headerTimerText.setAttribute('data-is-resting', 'true');
+                    headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-green-50 text-green-700 text-xs sm:text-sm font-bold transition border border-green-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
+                    headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-green-200 transition-all duration-1000 ease-linear z-0";
+                    headerTimerBar.style.width = '100%';
 
-                    if (timeRemaining <= 0) {
-                        stopTimer();
-                        if (!autoJumpEnabled) {
-                            headerTimerText.innerText = '已完成';
-                            headerTimerText.setAttribute('data-is-resting', 'true');
-                            headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-green-50 text-green-700 text-xs sm:text-sm font-bold transition border border-green-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
-                            headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-green-200 transition-all duration-1000 ease-linear z-0";
-                            headerTimerBar.style.width = '100%';
-                            
-                            // 渲染出一个下一步按钮
-                            const btnHtml = `
-                            <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition fade-enter-active">
-                                ✔ 完成，进入下一步
-                            </button>`;
-                            runnerContent.insertAdjacentHTML('beforeend', btnHtml);
-                        } else if (autoNextInterval > 0) {
-                            let rest = autoNextInterval;
-                            headerTimerText.innerText = '休息 ' + rest + 's';
-                            headerTimerText.setAttribute('data-is-resting', 'true');
-                            
-                            headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-green-50 text-green-700 text-xs sm:text-sm font-bold transition border border-green-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
-                            headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-green-200 transition-all duration-1000 ease-linear z-0";
-                            headerTimerBar.style.width = '100%';
+                    timerInterval = setInterval(() => {
+                        if (isTimerPaused) return;
+                        rest--;
+                        headerTimerText.innerText = '准备 ' + rest + 's';
+                        
+                        // 由于 autoNextInterval 可能是 0，我们使用一个固定的比例
+                        // 或者直接用当前 rest / 初始的 pendingRestTime 来计算进度条
+                        // 为了简单，我们每次减少一点
+                        const restPct = Math.max(0, (rest / 3) * 100); 
+                        headerTimerBar.style.width = restPct + '%';
 
-                            timerInterval = setInterval(() => {
-                                if (isTimerPaused) return;
-                                rest--;
-                                headerTimerText.innerText = '休息 ' + rest + 's';
-                                
-                                const restPct = (rest / autoNextInterval) * 100;
-                                headerTimerBar.style.width = restPct + '%';
-
-                                if (rest > 0 && rest <= 3) {
-                                    playBeep(440, 0.1, 'sine');
-                                } else if (rest <= 0) {
-                                    playBeep(880, 0.4, 'sine');
-                                }
-
-                                if (rest <= 0) {
-                                    stopTimer();
-                                    nextNode(node.next);
-                                }
-                            }, 1000);
-                        } else {
-                            nextNode(node.next);
+                        if (rest > 0 && rest <= 3) {
+                            playBeep(440, 0.1, 'sine');
+                        } else if (rest <= 0) {
+                            playBeep(880, 0.4, 'sine');
                         }
-                    }
-                }, 1000);
+
+                        if (rest <= 0) {
+                            stopTimer();
+                            startActionTimer(parsedDuration, node);
+                        }
+                    }, 1000);
+                } else {
+                    startActionTimer(parsedDuration, node);
+                }
             }
+        }
+
+        function startActionTimer(parsedDuration, node) {
+            timeRemaining = parsedDuration;
+            const totalTime = parsedDuration;
+
+            const headerTimerBtn = document.getElementById('header-timer-btn');
+            const headerTimerText = document.getElementById('header-timer-text');
+            const headerTimerBar = document.getElementById('header-timer-bar');
+
+            headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-blue-50 text-blue-600 text-xs sm:text-sm font-bold transition border border-blue-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
+            headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-blue-200 transition-all duration-1000 ease-linear z-0";
+            headerTimerBar.style.width = '100%';
+            headerTimerText.innerText = timeRemaining + 's';
+            headerTimerText.setAttribute('data-is-resting', 'false');
+
+            timerInterval = setInterval(() => {
+                if (isTimerPaused) return;
+                timeRemaining--;
+                headerTimerText.innerText = timeRemaining + 's';
+                
+                const pct = (timeRemaining / totalTime) * 100;
+                headerTimerBar.style.width = pct + '%';
+
+                if (timeRemaining > 0 && timeRemaining <= 3) {
+                    playBeep(440, 0.1, 'sine'); // 滴
+                } else if (timeRemaining <= 0) {
+                    playBeep(880, 0.4, 'sine'); // 滴~
+                }
+
+                if (timeRemaining <= 0) {
+                    stopTimer();
+                    if (!autoJumpEnabled) {
+                        headerTimerText.innerText = '已完成';
+                        headerTimerText.setAttribute('data-is-resting', 'true');
+                        headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-green-50 text-green-700 text-xs sm:text-sm font-bold transition border border-green-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
+                        headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-green-200 transition-all duration-1000 ease-linear z-0";
+                        headerTimerBar.style.width = '100%';
+                        
+                        const btnHtml = `
+                        <button id="btn-action-next" onclick="nextNode('${node.next}')" class="w-full py-4 sm:py-5 mt-3 sm:mt-4 bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-200 text-base sm:text-lg font-bold rounded-xl transition fade-enter-active">
+                            ✔ 完成，进入下一步
+                        </button>`;
+                        document.getElementById('action-runner-btn-container').innerHTML = btnHtml;
+                    } else {
+                        if (autoNextInterval > 0) {
+                            pendingRestTime = autoNextInterval;
+                        }
+                        nextNode(node.next);
+                    }
+                }
+            }, 1000);
         }
 
         function renderConditionRunner(node) {
