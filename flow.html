@@ -233,8 +233,43 @@
 
         function parseVariables(str, state) {
             if (typeof str !== 'string' && typeof str !== 'number') return str;
-            return String(str).replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, varName) => {
-                return state[varName] !== undefined ? state[varName] : match;
+            // 将正则改为匹配 {{ 任意内容 }}，支持表达式
+            return String(str).replace(/\{\{(.+?)\}\}/g, (match, expr) => {
+                let trimmed = expr.trim();
+                
+                // 【修复】：如果输入框内含有单引号、双引号，它们在保存时可能被其它地方做了 HTML 转义（如 &#39; 或 &quot;）
+                // 在交给 Function 沙盒执行前，必须先将它们反转义回来，否则 JS 语法会报错。
+                trimmed = trimmed.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+
+                // 1. 如果是简单变量且存在，直接返回（性能优先）
+                if (/^[a-zA-Z0-9_]+$/.test(trimmed) && state[trimmed] !== undefined) {
+                    return state[trimmed];
+                }
+                // 2. 否则当作 JS 表达式进行沙盒求值
+                try {
+                    // 使用 Proxy 包装 state，如果访问了未定义的变量，默认返回 0 而不是抛出 ReferenceError
+                    const fn = new Function('state', `
+                        const safeState = new Proxy(state, {
+                            has(target, key) { return true; }, // 欺骗 with()，让所有变量查找都落到代理上
+                            get(target, key) { 
+                                if (key === Symbol.unscopables) return undefined;
+                                return key in target ? target[key] : 0; 
+                            }
+                        });
+                        try {
+                            with(safeState) {
+                                return (${trimmed});
+                            }
+                        } catch(err) {
+                            return undefined;
+                        }
+                    `);
+                    const res = fn(state);
+                    // 如果求值成功且不是 undefined，就返回结果；否则原样输出
+                    return res !== undefined ? res : match;
+                } catch(e) {
+                    return match;
+                }
             });
         }
 
@@ -870,10 +905,15 @@
 
             for (let id in workflowData.nodes) {
                 const node = workflowData.nodes[id];
-                const safeName = (node.name || node.question || id).replace(/[\n\r"'{}\[\]\(\)|]/g, ' '); 
+                // 剔除 {{ ... }} 表达式，让流程图保持整洁干净
+                let displayName = (node.name || node.question || id).replace(/\{\{.+?\}\}/g, '');
+                // 替换 Mermaid 不允许的特殊字符
+                const safeName = displayName.replace(/[\n\r"'{}\[\]\(\)|]/g, ' ').trim() || id;
                 
                 if (node.type === 'action') {
-                    const durStr = node.duration ? `<br/>(${node.duration}s)` : '';
+                    // 如果 duration 也是变量表达式，也予以剔除
+                    const cleanDur = String(node.duration || '').replace(/\{\{.+?\}\}/g, '').trim();
+                    const durStr = cleanDur && cleanDur !== '0' ? `<br/>(${cleanDur}s)` : '';
                     graphDef += `  ${id}["🏃 ${safeName}${durStr}"]:::actionNode\n`;
                     if (node.next) {
                         const target = node.next === 'end' ? 'END' : node.next;
