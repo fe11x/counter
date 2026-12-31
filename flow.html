@@ -1330,10 +1330,17 @@
         function renderActionCard(id, node) {
             return `
             <div id="card_${id}" class="bg-white border border-blue-100 border-l-4 border-l-blue-500 p-4 sm:p-5 rounded-xl shadow-sm relative group hover:shadow-md transition-all duration-300 transform">
-                <button onclick="deleteNode('${id}')" class="absolute top-3 right-3 sm:top-4 sm:right-4 text-gray-300 hover:text-red-500 transition opacity-100 sm:opacity-0 group-hover:opacity-100" title="删除节点">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                </button>
-                <div class="flex items-center text-xs text-blue-500 font-bold uppercase tracking-wider mb-4 pr-6">
+                <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-3">
+                    <label class="relative inline-flex items-center cursor-pointer opacity-100 sm:opacity-0 group-hover:opacity-100 transition" title="开启后倒计时将平分并包含中途换边提示">
+                        <input type="checkbox" class="sr-only peer" ${node.isBilateral ? 'checked' : ''} onchange="updateNodeData('${id}', 'isBilateral', this.checked)">
+                        <div class="w-7 h-4 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-500"></div>
+                        <span class="ml-1.5 text-[10px] font-bold text-gray-500 whitespace-nowrap">中途换边</span>
+                    </label>
+                    <button onclick="deleteNode('${id}')" class="text-gray-300 hover:text-red-500 transition opacity-100 sm:opacity-0 group-hover:opacity-100" title="删除节点">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                </div>
+                <div class="flex items-center text-xs text-blue-500 font-bold uppercase tracking-wider mb-4 pr-32">
                     <div class="bg-blue-100 p-1 sm:p-1.5 rounded mr-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg></div>
                     动作 <span class="ml-2 text-gray-300 font-mono text-[10px] lowercase">${id}</span>
                 </div>
@@ -2072,6 +2079,10 @@
         function startActionTimer(parsedDuration, node) {
             timeRemaining = parsedDuration;
             const totalTime = parsedDuration;
+            const isBilateral = !!node.isBilateral;
+            const halfTime = Math.floor(parsedDuration / 2);
+            let phase = isBilateral ? 'firstHalf' : 'normal';
+            let bufferRest = 3; // 换边缓冲秒数
 
             const headerTimerBtn = document.getElementById('header-timer-btn');
             const headerTimerText = document.getElementById('header-timer-text');
@@ -2085,11 +2096,45 @@
 
             timerInterval = setInterval(() => {
                 if (isTimerPaused) return;
+
+                if (phase === 'buffer') {
+                    bufferRest--;
+                    headerTimerText.innerText = '换边 ' + bufferRest + 's';
+                    const restPct = Math.max(0, (bufferRest / 3) * 100);
+                    headerTimerBar.style.width = restPct + '%';
+
+                    if (bufferRest > 0 && bufferRest <= 3) {
+                        playBeep(440, 0.1, 'sine');
+                    } else if (bufferRest <= 0) {
+                        playBeep(880, 0.4, 'sine');
+                        phase = 'secondHalf';
+                        // 恢复主色调
+                        headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-blue-50 text-blue-600 text-xs sm:text-sm font-bold transition border border-blue-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
+                        headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-blue-200 transition-all duration-1000 ease-linear z-0";
+                        headerTimerText.innerText = timeRemaining + 's';
+                        const pct = (timeRemaining / totalTime) * 100;
+                        headerTimerBar.style.width = pct + '%';
+                    }
+                    return;
+                }
+
                 timeRemaining--;
                 headerTimerText.innerText = timeRemaining + 's';
                 
                 const pct = (timeRemaining / totalTime) * 100;
                 headerTimerBar.style.width = pct + '%';
+
+                if (phase === 'firstHalf' && timeRemaining === halfTime) {
+                    phase = 'buffer';
+                    bufferRest = 3;
+                    speakText("换边");
+                    headerTimerText.innerText = '换边 ' + bufferRest + 's';
+                    // 换边缓冲色调 (黄色/警告色)
+                    headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-amber-50 text-amber-700 text-xs sm:text-sm font-bold transition border border-amber-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
+                    headerTimerBar.className = "absolute left-0 top-0 bottom-0 bg-amber-200 transition-all duration-1000 ease-linear z-0";
+                    headerTimerBar.style.width = '100%';
+                    return;
+                }
 
                 if (timeRemaining > 0 && timeRemaining <= 3) {
                     playBeep(440, 0.1, 'sine'); // 滴
