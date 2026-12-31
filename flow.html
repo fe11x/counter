@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#111827">
@@ -25,7 +25,7 @@
 <body class="bg-gray-100 text-gray-800 font-sans antialiased min-h-screen flex flex-col">
 
     <!-- 顶部导航 -->
-    <header class="bg-gray-900 shadow-md p-3 sm:p-4 flex justify-between items-center z-50 fixed top-0 w-full border-b border-gray-800">
+    <header class="bg-gray-900 shadow-md p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] flex justify-between items-center z-50 fixed top-0 w-full border-b border-gray-800">
         <div class="flex items-center truncate">
             <button id="btn-back" onclick="switchView('home')" class="mr-2 sm:mr-4 text-gray-400 hover:text-blue-400 transition hidden flex-shrink-0" title="返回首页">
                 <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
