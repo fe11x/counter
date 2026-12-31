@@ -126,22 +126,10 @@
                     </div>
                 </div>
                 <div class="flex flex-col bg-gray-50 p-4 rounded-xl border border-gray-200">
-                    <div class="flex items-center justify-between mb-4 border-b border-gray-200 pb-4">
-                        <div>
-                            <div class="font-bold text-gray-700 text-sm sm:text-base">语音播报动作名称</div>
-                            <div class="text-xs text-gray-500 mt-1">进入动作卡片时，自动朗读名称</div>
-                        </div>
-                        <div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="setting_speak_name" class="sr-only peer" onchange="updateSpeakName(this.checked)">
-                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                            </label>
-                        </div>
-                    </div>
                     <div class="flex items-center justify-between mb-2">
                         <div>
-                            <div class="font-bold text-gray-700 text-sm sm:text-base">倒计时提示音</div>
-                            <div class="text-xs text-gray-500 mt-1">倒计时最后 3 秒及结束时发出提示音</div>
+                            <div class="font-bold text-gray-700 text-sm sm:text-base">声音与语音播报</div>
+                            <div class="text-xs text-gray-500 mt-1">播报动作名称与倒计时提示音</div>
                         </div>
                         <div>
                             <label class="relative inline-flex items-center cursor-pointer">
@@ -262,12 +250,11 @@
         let isLoopTimerPaused = false;
         let runtimeState = {}; // 【新增】运行时状态
         let playSoundEnabled = true;
-        let speakActionNameEnabled = true; // 【新增】是否朗读动作名称
         let beepVolume = 0.5; // 新增全局音量控制 (0.0 - 1.0)
 
         // 【新增】TTS (Text-To-Speech) 辅助函数
         function speakText(text) {
-            if (!speakActionNameEnabled || !('speechSynthesis' in window)) return;
+            if (!playSoundEnabled || !('speechSynthesis' in window)) return;
             // 清除当前正在读的内容（防止多动作快速跳跃时声音重叠）
             window.speechSynthesis.cancel();
             
@@ -277,6 +264,7 @@
 
             const utterance = new SpeechSynthesisUtterance(cleanText);
             utterance.lang = 'zh-CN'; // 优先使用中文语音
+            utterance.volume = beepVolume; // 【合并】跟随全局音量控制
             window.speechSynthesis.speak(utterance);
         }
 
@@ -575,11 +563,6 @@
             const chkSound = document.getElementById('setting_play_sound');
             if (chkSound) chkSound.checked = playSoundEnabled;
 
-            const savedSpeakName = localStorage.getItem('setting_speakName');
-            speakActionNameEnabled = savedSpeakName !== 'false'; // default to true
-            const chkSpeak = document.getElementById('setting_speak_name');
-            if (chkSpeak) chkSpeak.checked = speakActionNameEnabled;
-
             const savedBeepVolume = localStorage.getItem('setting_beepVolume');
             if (savedBeepVolume !== null) beepVolume = parseFloat(savedBeepVolume);
             const sliderVolume = document.getElementById('setting_beep_volume');
@@ -646,17 +629,6 @@
             playSoundEnabled = checked;
             localStorage.setItem('setting_playSound', playSoundEnabled);
             if (checked) initAudio(); // 用户主动开启时初始化
-        }
-
-        window.updateSpeakName = function(checked) {
-            speakActionNameEnabled = checked;
-            localStorage.setItem('setting_speakName', speakActionNameEnabled);
-            if (checked && 'speechSynthesis' in window) {
-                // 激活语音组件
-                const u = new SpeechSynthesisUtterance('');
-                u.volume = 0;
-                window.speechSynthesis.speak(u);
-            }
         }
 
         window.updateBeepVolume = function(val) {
