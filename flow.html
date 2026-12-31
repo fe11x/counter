@@ -24,29 +24,29 @@
 <body class="bg-gray-100 text-gray-800 font-sans antialiased min-h-screen flex flex-col">
 
     <!-- 顶部导航 -->
-    <header class="bg-white shadow-sm p-3 sm:p-4 flex justify-between items-center z-20 sticky top-0">
+    <header class="bg-gray-900 shadow-md p-3 sm:p-4 flex justify-between items-center z-20 sticky top-0 border-b border-gray-800">
         <div class="flex items-center truncate">
-            <button id="btn-back" onclick="switchView('home')" class="mr-2 sm:mr-4 text-gray-500 hover:text-blue-600 transition hidden flex-shrink-0" title="返回首页">
+            <button id="btn-back" onclick="switchView('home')" class="mr-2 sm:mr-4 text-gray-400 hover:text-blue-400 transition hidden flex-shrink-0" title="返回首页">
                 <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
             </button>
-            <h1 id="header-title" class="text-lg sm:text-xl font-bold text-blue-600 flex items-center truncate">
-                <svg class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+            <h1 id="header-title" class="text-lg sm:text-xl font-bold text-white flex items-center truncate">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 flex-shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
                 <span class="truncate">我的流程库</span>
             </h1>
         </div>
         
         <div class="flex items-center flex-shrink-0 ml-2 space-x-2 sm:space-x-3">
-            <button id="btn-header-settings" onclick="switchView('settings')" class="p-2 text-gray-500 hover:text-gray-700 bg-transparent hover:bg-gray-100 rounded-full transition flex items-center justify-center hidden" title="云端同步设置">
+            <button id="btn-header-settings" onclick="switchView('settings')" class="p-2 text-gray-400 hover:text-white bg-transparent hover:bg-gray-800 rounded-full transition flex items-center justify-center hidden" title="云端同步设置">
                 <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
             </button>
             <div id="header-actions" class="space-x-1 sm:space-x-2 flex items-center hidden">
-                <div id="save-msg" class="text-green-600 text-xs sm:text-sm mr-2 font-bold hidden transition-opacity">✅ 已保存</div>
-                <button id="btn-editor" onclick="switchView('editor')" class="px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-200 hover:bg-gray-300 text-xs sm:text-sm font-bold transition">编排</button>
-                <button id="btn-runner" onclick="switchView('runner')" class="px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold transition shadow-md shadow-blue-200">执行 !</button>
+                <div id="save-msg" class="text-green-400 text-xs sm:text-sm mr-2 font-bold hidden transition-opacity">✅ 已保存</div>
+                <button id="btn-editor" onclick="switchView('editor')" class="px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs sm:text-sm font-bold transition">编排</button>
+                <button id="btn-runner" onclick="switchView('runner')" class="px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition shadow-md shadow-blue-900/50 border border-blue-500">执行 !</button>
             </div>
             <!-- Header Timer Progress Bar -->
-            <button id="header-timer-btn" onclick="toggleTimerPause()" class="relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-blue-50 text-blue-600 text-xs sm:text-sm font-bold transition border border-blue-200 hidden group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer">
-                <div id="header-timer-bar" class="absolute left-0 top-0 bottom-0 bg-blue-200 transition-all duration-1000 ease-linear z-0" style="width: 100%"></div>
+            <button id="header-timer-btn" onclick="toggleTimerPause()" class="relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-gray-800 text-blue-400 text-xs sm:text-sm font-bold transition border border-gray-700 hidden group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer">
+                <div id="header-timer-bar" class="absolute left-0 top-0 bottom-0 bg-blue-900/50 transition-all duration-1000 ease-linear z-0" style="width: 100%"></div>
                 <div class="relative z-10 flex items-center justify-center space-x-1">
                     <span id="header-timer-text" data-is-resting="false">--</span>
                 </div>
@@ -683,7 +683,7 @@
                 headerActions.classList.add('hidden');
                 if (fabAdd) fabAdd.classList.remove('hidden');
                 if (headerSettings) headerSettings.classList.remove('hidden');
-                headerTitle.innerHTML = `<svg class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg><span class="truncate">我的流程库</span>`;
+                headerTitle.innerHTML = `<svg class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 flex-shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg><span class="truncate">我的流程库</span>`;
                 viewHome.classList.remove('hidden');
                 renderHomeUI();
 
@@ -691,10 +691,10 @@
                 btnBack.classList.remove('hidden');
                 headerActions.classList.remove('hidden');
                 if (headerSettings) headerSettings.classList.remove('hidden');
-                headerTitle.innerHTML = `<span class="text-gray-400 font-normal hidden sm:inline">编辑：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
+                headerTitle.innerHTML = `<span class="text-gray-500 font-normal hidden sm:inline">编辑：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom text-white">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
                 
-                document.getElementById('btn-editor').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 text-white text-xs sm:text-sm font-bold transition shadow-md";
-                document.getElementById('btn-runner').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs sm:text-sm font-bold transition";
+                document.getElementById('btn-editor').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition shadow-md border border-blue-500";
+                document.getElementById('btn-runner').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs sm:text-sm font-bold transition";
                 
                 viewEditor.classList.remove('hidden');
                 viewEditor.classList.add('flex');
@@ -706,10 +706,10 @@
             } else if (view === 'runner') {
                 btnBack.classList.remove('hidden');
                 headerActions.classList.add('hidden');
-                headerTitle.innerHTML = `<span class="text-gray-400 font-normal hidden sm:inline">执行：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
+                headerTitle.innerHTML = `<span class="text-gray-500 font-normal hidden sm:inline">执行：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom text-white">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
                 
-                document.getElementById('btn-runner').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 text-white text-xs sm:text-sm font-bold transition shadow-md";
-                document.getElementById('btn-editor').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs sm:text-sm font-bold transition";
+                document.getElementById('btn-runner').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition shadow-md border border-blue-500";
+                document.getElementById('btn-editor').className = "px-3 py-1.5 sm:px-5 sm:py-2 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs sm:text-sm font-bold transition";
                 
                 viewRunner.classList.remove('hidden');
                 loopCounters = {};
@@ -992,7 +992,7 @@
 
         window.updateWorkflowName = function(val) {
             allWorkflows[currentWfId].name = val || '未命名计划';
-            headerTitle.innerHTML = `<span class="text-gray-400 font-normal hidden sm:inline">编辑：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
+            headerTitle.innerHTML = `<span class="text-gray-500 font-normal hidden sm:inline">编辑：</span><span class="truncate max-w-[120px] sm:max-w-xs inline-block align-bottom text-white">${escapeHtml(allWorkflows[currentWfId].name)}</span>`;
             saveAll();
         }
 
