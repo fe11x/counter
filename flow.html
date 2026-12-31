@@ -433,26 +433,50 @@
         // Parse Highlight: ==text==
         html = html.replace(/==(.*?)==/g, '<mark style="background-color: #FFD60A; border-radius: 2px; padding: 0 2px; font-weight: bold;">$1</mark>');
         
-        // 自动识别 URL 并渲染为图片或超链接
-        html = html.replace(/(https?:\/\/[^\s<]+)/ig, function(match) {
-            // 判断是否是常见图片格式 (包含可能带的 ? 参数)
-            if (match.match(/\.(png|jpe?g|gif|webp|svg)(?:\?.*)?$/i)) {
-                if (isReaderView) {
-                    // 阅读视图中，图片横向占满
-                    return `<img src="${match}" style="width: 100%; border-radius: 12px; margin-top: 12px; display: block; cursor: pointer;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
-                } else {
-                    // 列表视图中：方案2（与本地图片一样的缩略图样式）
-                    return `<img src="${match}" style="height: 80px; max-width: 100%; object-fit: cover; border-radius: 8px; margin-top: 8px; display: inline-block; vertical-align: top; margin-right: 8px; cursor: pointer;" onclick="openImageViewer('${match}'); event.stopPropagation();">`;
-                }
+        // 新增：按行解析图片，实现同一行内多个图片平铺排版
+        let lines = html.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+            let line = lines[i];
+            const imgRegex = /(https?:\/\/[^\s<]+\.(?:png|jpe?g|gif|webp|svg)(?:\?[^\s<]*)?)/ig;
+            let imgUrls = [];
+            let match;
+            while ((match = imgRegex.exec(line)) !== null) {
+                imgUrls.push(match[1]);
             }
-            // 否则作为普通可点击链接
-            return `<a href="${match}" target="_blank" style="color: #007AFF; text-decoration: underline;" onclick="event.stopPropagation();">${match}</a>`;
-        });
+            
+            if (imgUrls.length > 0) {
+                // 将图片链接从原文中提取并消除
+                line = line.replace(imgRegex, '').trim();
+                
+                // 构建多图并排容器 (Flex)
+                let imgContainerHtml = '';
+                if (isReaderView) {
+                    imgContainerHtml = '<div style="display: flex; gap: 8px; margin-top: 12px; margin-bottom: 8px;">';
+                    imgUrls.forEach(url => {
+                        imgContainerHtml += `<img src="${url}" style="flex: 1; min-width: 0; border-radius: 12px; object-fit: cover; display: block; cursor: pointer;" onclick="openImageViewer('${url}'); event.stopPropagation();">`;
+                    });
+                    imgContainerHtml += '</div>';
+                } else {
+                    // 列表视图：保持小缩略图，但允许横向排列并换行
+                    imgContainerHtml = '<div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">';
+                    imgUrls.forEach(url => {
+                        imgContainerHtml += `<img src="${url}" style="height: 80px; max-width: 100%; object-fit: cover; border-radius: 8px; cursor: pointer;" onclick="openImageViewer('${url}'); event.stopPropagation();">`;
+                    });
+                    imgContainerHtml += '</div>';
+                }
+                
+                // 将去除了 URL 的文本和图片容器拼接到一起
+                lines[i] = (line ? line + '<br>' : '') + imgContainerHtml;
+            } else {
+                // 没有图片，只处理普通的超链接
+                lines[i] = line.replace(/(https?:\/\/[^\s<]+)/ig, function(m) {
+                    return `<a href="${m}" target="_blank" style="color: #007AFF; text-decoration: underline;" onclick="event.stopPropagation();">${m}</a>`;
+                });
+            }
+        }
         
-        // 渲染换行
-        html = html.replace(/\n/g, '<br>');
-        
-        return html;
+        // 最后把所有的行拼起来
+        return lines.join('<br>');
     }
 
     window.wrapTextareaSelection = function(textareaId, prefix, suffix) {
