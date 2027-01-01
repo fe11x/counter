@@ -1639,6 +1639,40 @@
             };
             reader.readAsText(file);
         });
+
+        // ==== 桌面端键盘左右切换 ====
+        document.addEventListener('keydown', (e) => {
+            if (!currentViewedWord) return;
+            // 如果用户正在输入搜索框或个人备注，则不响应左右切换
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            const currentIndex = displayWords.indexOf(currentViewedWord);
+            if (currentIndex === -1 || displayWords.length <= 1) return;
+
+            const card = resultContainer.querySelector('.result-card');
+
+            if (e.key === 'ArrowRight') {
+                let nextWord = (currentIndex < displayWords.length - 1) ? displayWords[currentIndex + 1] : displayWords[0];
+                if (wordCache[nextWord]) {
+                    if (card) {
+                        card.style.transition = 'all 0.2s ease-out';
+                        card.style.transform = 'translateX(-100vw) rotate(-10deg)';
+                        card.style.opacity = '0';
+                    }
+                    setTimeout(() => renderResult(wordCache[nextWord], false, 'right'), 150);
+                }
+            } else if (e.key === 'ArrowLeft') {
+                let prevWord = (currentIndex > 0) ? displayWords[currentIndex - 1] : displayWords[displayWords.length - 1];
+                if (wordCache[prevWord]) {
+                    if (card) {
+                        card.style.transition = 'all 0.2s ease-out';
+                        card.style.transform = 'translateX(100vw) rotate(10deg)';
+                        card.style.opacity = '0';
+                    }
+                    setTimeout(() => renderResult(wordCache[prevWord], false, 'left'), 150);
+                }
+            }
+        });
     }
 
     function updateUsageUI() {
