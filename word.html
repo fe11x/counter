@@ -669,6 +669,22 @@
 
     let activeSwipeId = null;
 
+
+    // ==== 语音朗读 (TTS) ====
+    window.speakWord = function(text, event) {
+        if (event) event.stopPropagation();
+        if (!('speechSynthesis' in window)) {
+            alert('您的设备/浏览器不支持语音朗读功能');
+            return;
+        }
+        window.speechSynthesis.cancel(); // 切断上一句的发音
+        
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US'; // 默认使用美音
+        utterance.rate = 0.9;     // 稍微降低语速，方便听清
+        window.speechSynthesis.speak(utterance);
+    };
+
     async function init() {
         await loadHistory();
         loadSettings();
@@ -1142,8 +1158,9 @@
 
         resultContainer.innerHTML = `
             <div class="result-card ${animClass}">
+                <button onclick="speakWord('${word.replace(/'/g, `\\'`)}', event)" style="position: absolute; top: 10px; right: 10px; background: rgba(0,122,255,0.1); color: var(--primary); border: none; font-size: 16px; cursor: pointer; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; transition: transform 0.1s; z-index: 10;" onmousedown="this.style.transform='scale(0.9)'" onmouseup="this.style.transform='scale(1)'" ontouchstart="this.style.transform='scale(0.9)'" ontouchend="this.style.transform='scale(1)'">🔊</button>
                 <div class="word-header" style="margin-bottom: 20px;">
-                    <div class="word-title" style="font-size: 24px; word-break: break-word;">${clickableTitleHtml}</div>
+                    <div class="word-title" style="font-size: 24px; word-break: break-word; padding-right: 20px;">${clickableTitleHtml}</div>
                 </div>
                 ${noteHtml}
                 <div style="background: #E5F1FF; color: #007AFF; padding: 16px; border-radius: 12px; font-size: 18px; line-height: 1.6; font-weight: 500;">
