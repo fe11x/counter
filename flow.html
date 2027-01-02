@@ -665,6 +665,7 @@
         window.testBeep = function() {
             initAudio();
             playBeep(440, 0.1, 'sine');
+            speakText("语音测试");
         }
 
         function saveAll() {
@@ -2103,11 +2104,9 @@
                         const restPct = Math.max(0, (rest / 3) * 100); 
                         headerTimerBar.style.width = restPct + '%';
 
-                        if (rest > 0 && rest <= 3) {
-                            playBeep(440, 0.1, 'sine');
-                        } else if (rest <= 0) {
-                            playBeep(880, 0.4, 'sine');
-                        }
+                        if (rest === 3) speakText("三");
+                        else if (rest === 2) speakText("二");
+                        else if (rest === 1) speakText("一");
 
                         if (rest <= 0) {
                             stopTimer();
@@ -2147,10 +2146,7 @@
                     const restPct = Math.max(0, (bufferRest / 3) * 100);
                     headerTimerBar.style.width = restPct + '%';
 
-                    if (bufferRest > 0 && bufferRest <= 3) {
-                        playBeep(440, 0.1, 'sine');
-                    } else if (bufferRest <= 0) {
-                        playBeep(880, 0.4, 'sine');
+                    if (bufferRest <= 0) {
                         phase = 'secondHalf';
                         // 恢复主色调
                         headerTimerBtn.className = "relative overflow-hidden px-4 py-1.5 sm:px-6 sm:py-2 rounded-full bg-blue-50 text-blue-600 text-xs sm:text-sm font-bold transition border border-blue-200 group min-w-[70px] sm:min-w-[90px] text-center shadow-inner select-none cursor-pointer";
@@ -2180,11 +2176,9 @@
                     return;
                 }
 
-                if (timeRemaining > 0 && timeRemaining <= 3) {
-                    playBeep(440, 0.1, 'sine'); // 滴
-                } else if (timeRemaining <= 0) {
-                    playBeep(880, 0.4, 'sine'); // 滴~
-                }
+                if (timeRemaining === 3) speakText("三");
+                else if (timeRemaining === 2) speakText("二");
+                else if (timeRemaining === 1) speakText("一");
 
                 if (timeRemaining <= 0) {
                     stopTimer();
