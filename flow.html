@@ -1054,7 +1054,9 @@
                     // 如果 duration 也是变量表达式，也予以剔除
                     const cleanDur = String(node.duration || '').replace(/\{\{.+?\}\}/g, '').trim();
                     const durStr = cleanDur && cleanDur !== '0' ? `<br/>(${cleanDur}s)` : '';
-                    graphDef += `  ${id}["🏃 ${safeName}${durStr}"]:::actionNode\n`;
+                    const biIcon = node.isBilateral ? ' 🔀' : '';
+                    
+                    graphDef += `  ${id}["🏃 ${safeName}${biIcon}${durStr}"]:::actionNode\n`;
                     if (node.next) {
                         const target = node.next === 'end' ? 'END' : node.next;
                         graphDef += `  ${id} --> ${target}\n`;
