@@ -1,4 +1,4 @@
-const CACHE_NAME = 'counter-cache-v1.3.4';
+const CACHE_NAME = 'counter-cache-v1.3.5';
 
 // 需要缓存的资源列表
 const urlsToCache = [
@@ -7,11 +7,13 @@ const urlsToCache = [
   './write.html',
   './neck.html',
   './word.html',
+  //'./flow.html',  // 注释是方便更新
   './icon.png', // 你的桌面图标
   'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js',
   'https://cdn.jsdelivr.net/npm/chart.js',
   'https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js',
-  'https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js'
+  'https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js',
+  'https://cdn.tailwindcss.com'
 ];
 
 // 安装 Service Worker，缓存必要的文件
